@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#70cef2">
-<title>汤别洒了！ · 魔性狂飙 0.8</title>
+<title>汤别洒了！ · 副本狂飙 0.9</title>
 <link rel="icon" href="data:,">
 <style>
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -355,7 +355,44 @@
       if (typeof api.onShareAppMessage === 'function') {
         api.onShareAppMessage(() => getPayload());
       }
+      if (isWX && typeof api.onShareTimeline === 'function') {
+        api.onShareTimeline(() => getPayload());
+      }
     } catch {}
+  }
+
+  // --- 抖音侧边栏复访扶持检测（仅 tt 真机生效） ---
+  let sidebarAvailable = false, fromSidebar = false, sidebarCb = null;
+  function checkSidebarLaunch(res) {
+    if (!res) return;
+    if (res.launch_from === 'homepage' && res.location === 'sidebar_card') {
+      fromSidebar = true;
+      if (sidebarCb) sidebarCb();
+    }
+  }
+  function initSidebar(onReturn) {
+    sidebarCb = onReturn || null;
+    if (!isTT) return;
+    try {
+      if (typeof api.getLaunchOptionsSync === 'function') checkSidebarLaunch(api.getLaunchOptionsSync());
+      if (typeof api.checkScene === 'function') {
+        api.checkScene({
+          scene: 'sidebar',
+          success: res => { sidebarAvailable = !!(res && res.isExist); },
+          fail: () => { sidebarAvailable = false; }
+        });
+      }
+    } catch {}
+  }
+  function goSidebar(onFail) {
+    if (!isTT || typeof api.navigateToScene !== 'function') return false;
+    try {
+      api.navigateToScene({
+        scene: 'sidebar',
+        fail: () => { if (onFail) onFail(); }
+      });
+      return true;
+    } catch { return false; }
   }
 
   function share(payload, preferVideo = false) {
@@ -378,7 +415,11 @@
   function onLifecycle(onHide, onShow) {
     if (isMini) {
       try { if (typeof api.onHide === 'function') api.onHide(onHide); } catch {}
-      try { if (typeof api.onShow === 'function') api.onShow(onShow); } catch {}
+      try {
+        if (typeof api.onShow === 'function') {
+          api.onShow(res => { checkSidebarLaunch(res); onShow(res); });
+        }
+      } catch {}
       return;
     }
     window.addEventListener('blur', onHide);
@@ -414,6 +455,9 @@
     getMainCanvas, createOffscreenCanvas, getContext2D, patchContext, metrics,
     readStore, writeStore, vibrate,
     startRecord, stopRecord, get hasVideo() { return !!lastVideoPath; },
+    initSidebar, goSidebar,
+    get sidebarAvailable() { return sidebarAvailable; },
+    get fromSidebar() { return fromSidebar; },
     initShare, share, onLifecycle, onAudioInterrupt, onResize, now, raf
   };
 })(globalThis);
@@ -785,6 +829,72 @@
         windZone(204, '逆风拱桥', 5.5, -1.35, [6, 1.56], [3.5, 1.56], [5.5, 0]),
         feature(234, '夜市波浪', 5.0, [3.4, 0.96], [4.6, -0.75], [4.6, 0.9], [3.4, 0]),
       ]
+    },
+    {
+      name: '珊瑚急湾', length: 280, par: 46, passSoup: 86, twoStar: 90, limitTime: 47, spillScale: 1.28, diffLabel: '副本难度 ★×6', customer: 'otter', dish: '珊瑚鲜虾面',
+      features: [
+        wetZone(19, '湿滑海坡', 5.2, [3.2, 0.9], [3.2, 0]),
+        makeSpring(44),
+        windZone(80, '顺风连坡', 5.2, 1.45, [4.2, 1.05], [3.8, 0], [3.8, 0.92], [3.8, 0]),
+        makeBridge(118),
+        wetZone(158, '湿滑双减速', 4.8, [2.4, 0], [2.0, 0.48], [2.0, 0], [1.4, 0], [2.0, 0.48], [2.0, 0]),
+        feature(192, '珊瑚拱桥', 5.4, [6, 1.62], [3.2, 1.62], [5.5, 0]),
+        windZone(226, '逆风波浪', 5.1, -1.35, [3.5, 0.95], [4.8, -0.76], [4.8, 0.88], [3.4, 0]),
+        hump(259, '急湾减速带', 4.7, 3.6, 0.48),
+      ]
+    },
+    {
+      name: '断桥峡谷', length: 296, par: 45, passSoup: 87, twoStar: 91, limitTime: 46, spillScale: 1.30, diffLabel: '副本难度 ★×7', customer: 'shiba', dish: '峡谷铁板面',
+      features: [
+        hump(19, '峡谷前坡', 5.4, 6.8, 0.96),
+        makeSpring(44),
+        wetZone(80, '湿滑碎波', 4.9, [3.0, 0], [3.1, 0.66], [3.1, 0], [3.1, 0.62], [3.1, 0]),
+        makeBridge(116),
+        makeDescent(154),
+        makeSpring(214),
+        feature(248, '峡谷双陡坡', 4.9, [3.3, 1.0], [3.3, 0], [3.1, 0.92], [3.1, 0]),
+        hump(275, '终点减速带', 4.7, 3.5, 0.46),
+      ]
+    },
+    {
+      name: '台风码头', length: 308, par: 51, passSoup: 88, twoStar: 91, limitTime: 52, spillScale: 1.32, diffLabel: '副本难度 ★×8', customer: 'dog', dish: '台风热辣面',
+      features: [
+        windZone(19, '狂风前坡', 5.3, 1.55, [3.4, 0.96], [3.4, 0]),
+        wetZone(48, '暴雨湿滑带', 4.8, [2.6, 0], [2.2, 0.50], [2.2, 0], [1.5, 0], [2.2, 0.50], [2.2, 0]),
+        makeBridge(82),
+        windZone(120, '强逆风栈桥', 5.4, -1.55, [6.2, 1.62], [3.4, 1.62], [5.4, 0]),
+        makeDescent(156),
+        windZone(216, '台风双连坡', 5.0, 1.65, [4.0, 1.06], [3.8, 0], [3.8, 0.94], [3.8, 0]),
+        wetZone(252, '积水波浪', 4.8, [3.4, 0.9], [4.6, -0.74], [4.6, 0.88], [3.4, 0]),
+        hump(286, '码头减速带', 4.6, 3.6, 0.48),
+      ]
+    },
+    {
+      name: '魔鬼夜市', length: 322, par: 51, passSoup: 89, twoStar: 92, limitTime: 52, spillScale: 1.35, diffLabel: '副本难度 ★×9', customer: 'hamster', dish: '午夜魔鬼面',
+      features: [
+        wetZone(19, '夜市水洼', 5.1, [3.2, 0.88], [3.2, 0]),
+        makeSpring(46),
+        windZone(82, '强顺风坡', 5.1, 1.6, [4.2, 1.08], [3.8, 0], [3.8, 0.94], [3.8, 0]),
+        feature(118, '三连减速带', 4.8, [2, 0.5], [2, 0], [1.5, 0], [2, 0.5], [2, 0], [1.5, 0], [2, 0.5], [2, 0]),
+        makeBridge(154),
+        makeDescent(192),
+        wetZone(252, '湿滑魔鬼波', 4.8, [3.3, 0.94], [4.6, -0.76], [4.6, 0.9], [3.3, 0]),
+        windZone(288, '逆风陡坡', 5.2, -1.5, [5.4, 1.5], [3.0, 1.5], [5.0, 0]),
+      ]
+    },
+    {
+      name: '海港终极单', length: 342, par: 53, passSoup: 90, twoStar: 93, limitTime: 54, spillScale: 1.38, diffLabel: '终极BOSS 👑', customer: 'otter', dish: '海港满汉面',
+      features: [
+        windZone(19, '海港强顺风', 5.3, 1.55, [3.5, 0.96], [3.5, 0]),
+        makeSpring(46),
+        wetZone(82, '湿滑双浪', 4.9, [3.2, 0], [3.1, 0.66], [3.1, 0], [3.1, 0.62], [3.1, 0]),
+        makeDescent(118),
+        makeBridge(178),
+        windZone(216, '台风逆风桥', 5.3, -1.55, [6.0, 1.64], [3.2, 1.64], [5.2, 0]),
+        wetZone(252, '终极湿滑带', 4.7, [2.4, 0], [2.0, 0.50], [2.0, 0], [1.4, 0], [2.0, 0.50], [2.0, 0]),
+        makeSpring(284),
+        feature(314, '终极波浪坡', 4.9, [3.2, 0.94], [4.4, -0.74], [4.4, 0.88], [3.2, 0]),
+      ]
     }
   ];
 
@@ -1030,6 +1140,7 @@
       soup: 100, done: false, crash: null, bump: 0, spillSide: -1,
       pop: null, catches: 0, perfectCatches: 0, bounces: 0, jump: null,
       shield: false, shieldSaves: 0, shieldTriggered: 0, perks: null,
+      bridgeBoost: false, bridgeBoostTriggered: 0, timeBonus: 0,
       bubbleT: 0, picked: {}, hitHazards: {}, pickupFish: 0, pickupCount: 0, bubbleCount: 0, brothCount: 0,
       crabHits: 0, crabDodges: 0, practice: false,
       _wave: 0, _vertical: 0, _shock: 0
@@ -1129,6 +1240,7 @@
     const prevX = s.x, prevV = s.v;
     const active = track.features.find(f => s.x >= f.x - 1 && s.x <= f.end + 1);
     const hasGap = active?.gapStart != null;
+    const boostGap = s.bridgeBoost && track.features.find(f => f.gapStart != null && s.x >= f.x - 10 && s.x < f.gapStart);
     // 从坡顶前的两米平台开始滑行，避免按提示收油后停在坡口。
     const downhill = active?.downStart != null && s.x >= active.downStart - 2 && s.x < active.downEnd;
     const pk = s.perks;
@@ -1145,6 +1257,9 @@
       let drive;
       if (downhill) {
         drive = (pressed ? effMotor : 0.18) + max(0, -s.angle * 6.5) + wind;
+      } else if (boostGap && s.v < boostGap.safe + 0.8) {
+        // 断桥助推器道具：距断桥/跳板 10 米内自动涡轮提速，避免忘按油门掉海里
+        drive = max(effMotor, 11.5);
       } else if (pressed) {
         // 倒溜时给油，提供额外抓地止溜力，避免大坡起步发粘。
         drive = (s.v < 0 ? effMotor + effBrake * 0.75 : effMotor) - 4 * s.angle + wind;
@@ -1185,8 +1300,15 @@
     let pitch = atan((front - rear) / 2);
     if (hasGap && prevX < active.gapStart && s.x >= active.gapStart) {
       if (s.v < active.safe) {
-        crash(s, '落水', active.safe, active.safe);
-        return s;
+        if (s.bridgeBoost) {
+          s.v = active.safe + 0.5;
+          s.bridgeBoostTriggered++;
+        } else {
+          crash(s, '落水', active.safe, active.safe);
+          return s;
+        }
+      } else if (s.bridgeBoost) {
+        s.bridgeBoostTriggered++;
       }
       s.jump = {
         gapStart: active.gapStart, gapEnd: active.gapEnd, p: 0,
@@ -1236,14 +1358,16 @@
     const over = abs(s.tilt) + s._shock - room;
     if (over > 0 && !s.pop && !hasGap) spill(s, over * 42 * (track.spillScale || 1) * dt);
 
-    // 路途收集物（闪亮鱼干、稳汤气泡、热汤滴）与海滨小螃蟹互动（特技练习不生效）
+    // 路途收集物（闪亮鱼干、稳汤气泡、热汤滴，支持吸鱼磁铁扩大范围）与海滨小螃蟹互动（特技练习不生效）
     if (!s.practice && track.pickups) {
+      const mag = s.perks?.magnetRadius || 0;
+      const rx = 1.5 + mag, ry = 1.35 + mag * 0.72;
       for (let i = 0; i < track.pickups.length; i++) {
         if (s.picked[i]) continue;
         const p = track.pickups[i];
-        if (p.x < s.x - 1.5) continue;
-        if (p.x > s.x + 1.5) break;
-        if (abs(p.y - (s.y + 0.65)) <= 1.35) {
+        if (p.x < s.x - rx) continue;
+        if (p.x > s.x + rx) break;
+        if (abs(p.y - (s.y + 0.65)) <= ry) {
           s.picked[i] = 1;
           if (p.kind === 'fish') { s.pickupFish += p.value; s.pickupCount++; }
           else if (p.kind === 'bubble') { s.bubbleT = max(s.bubbleT, p.value || 4.5); s.bubbleCount++; }
@@ -3162,12 +3286,18 @@ let hitstop=0,squash=0,leaves=[],rings=[],pops=[],crashes=0,maxFlyDist=0,lastFis
 let revivedThisRun=false,doubledThisRun=false,rescuedFinish=false,failReason='',trialSkins={},trialUsed=false;
 let orderTimer=0,fishCombo=0,lastFishTime=-5,fishFrac=0,metaDirty=false;
 let garageTab='shop',garageCat='helmet';
-let rating=0,record=false,drops=[],dust=[],cleared=-1,lastSign=-1,prevState='ready';
+let rating=0,record=false,drops=[],dust=[],cleared=-1,lastSign=-1,lastBridgeWarn=-1,prevState='ready';
 let practice=null,delivery=null,notice=null,cheer=0,wet=null;
 const isDaily=()=>!practice&&route===levels.length;
 const isEndless=()=>!practice&&route===levels.length+1;
 const activeTrack=()=>s.track||levels[min(route,levels.length-1)];
-const harborTheme=()=>s.track?(s.track.daily?2:s.track.orders%levels.length):isDaily()?2:isEndless()?4:min(route,levels.length-1);
+const harborTheme=()=>s.track?(s.track.daily?2:s.track.orders%5):isDaily()?2:isEndless()?4:(route%5);
+const routeNo=idx=>(idx<9?'0':'')+(idx+1);
+const RUN_PROPS=[
+ {id:'shield',name:'防洒盖',desc:'稳汤+免飞',price:30,adTitle:'装备防洒盖（稳汤减半+1次免飞）'},
+ {id:'time',name:'加时+8s',desc:'限时宽限8s',price:25,adTitle:'装备保温加时箱（送达限时 +8 秒）'},
+ {id:'boost',name:'断桥助推',desc:'绝不落水',price:35,adTitle:'装备断桥助推器（自动满速飞越断桥）'}
+];
 function haptic(kind='light'){
  if(Plat)Plat.vibrate(kind);
 }
@@ -3194,6 +3324,12 @@ const SHOP={
   {id:'gold',name:'御膳鎏金碗',price:520,trialGoal:4,col:'#e3a11a',perk:'洒汤-20% · 鱼干+20%',short:'洒汤-20%·鱼干+20%',cfg:{spillMul:.80,fishMul:1.20}}
  ]
 };
+const UPGRADES=[
+ {id:'shock',name:'减震悬挂',desc:'颠簸洒汤每级 -4%',costs:[60,120,220,380,600],fmt:lv=>'洒汤 -'+(lv*4)+'%'},
+ {id:'motor',name:'涡轮电机',desc:'提速+3% · 防倒溜',costs:[60,120,220,380,600],fmt:lv=>'提速 +'+(lv*3)+'%'},
+ {id:'magnet',name:'吸鱼磁铁',desc:'扩大鱼干气泡吸取',costs:[60,120,220,380,600],fmt:lv=>lv?'吸附 +'+(lv*.85).toFixed(1)+'m':'未激活'},
+ {id:'hands',name:'端碗神技',desc:'救碗时间每级 +0.03s',costs:[60,120,220,380,600],fmt:lv=>'救碗 +'+(lv*.03).toFixed(2)+'s'}
+];
 const BADGES=[
  {id:'nodrop',name:'一滴不洒',desc:'正式关100%余汤送达'},
  {id:'perfect',name:'神级手速',desc:'触发一次完美接碗'},
@@ -3204,7 +3340,7 @@ const BADGES=[
  {id:'seafood',name:'现捞海鲜面',desc:'从断桥或栈道落水'},
  {id:'rush3',name:'外卖单王',desc:'外卖高峰连送3单'}
 ];
-let meta={fish:0,owned:{helmet:['classic'],scooter:['mint'],bowl:['china']},equipped:{helmet:'classic',scooter:'mint',bowl:'china'},trialCounts:{helmet:{},scooter:{},bowl:{}},badges:{},bestRush:{orders:0,dist:0},adDay:'',adFishCount:0,tries:Array(levels.length).fill(0),dailyDoneDate:'',dailyTriesDate:'',dailyTries:0};
+let meta={fish:0,owned:{helmet:['classic'],scooter:['mint'],bowl:['china']},equipped:{helmet:'classic',scooter:'mint',bowl:'china'},trialCounts:{helmet:{},scooter:{},bowl:{}},upgrades:{shock:0,motor:0,magnet:0,hands:0},badges:{},bestRush:{orders:0,dist:0},adDay:'',adFishCount:0,tries:Array(levels.length).fill(0),dailyDoneDate:'',dailyTriesDate:'',dailyTries:0,sidebarDay:''};
 try{
  let m=JSON.parse(Plat?Plat.readStore('soupride-meta-v5'):localStorage.getItem('soupride-meta-v5'));
  if(m&&typeof m==='object'){
@@ -3212,6 +3348,7 @@ try{
   if(m.owned)for(const k of ['helmet','scooter','bowl'])if(Array.isArray(m.owned[k]))meta.owned[k]=m.owned[k];
   if(m.equipped)meta.equipped=Object.assign(meta.equipped,m.equipped);
   if(m.trialCounts)for(const k of ['helmet','scooter','bowl'])if(m.trialCounts[k]&&typeof m.trialCounts[k]==='object')meta.trialCounts[k]=Object.assign({},m.trialCounts[k]);
+  if(m.upgrades&&typeof m.upgrades==='object')for(const u of UPGRADES)meta.upgrades[u.id]=clamp(Number(m.upgrades[u.id])||0,0,5);
   if(m.badges&&typeof m.badges==='object')meta.badges=m.badges;
   if(m.bestRush&&typeof m.bestRush==='object')meta.bestRush=Object.assign(meta.bestRush,m.bestRush);
   if(typeof m.adDay==='string')meta.adDay=m.adDay;
@@ -3220,10 +3357,14 @@ try{
   if(typeof m.dailyDoneDate==='string')meta.dailyDoneDate=m.dailyDoneDate;
   if(typeof m.dailyTriesDate==='string')meta.dailyTriesDate=m.dailyTriesDate;
   meta.dailyTries=Number(m.dailyTries)||0;
+  if(typeof m.sidebarDay==='string')meta.sidebarDay=m.sidebarDay;
  }
 }catch{}
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 function adFishLeft(){return meta.adDay===todayKey()?max(0,5-(meta.adFishCount||0)):5}
+function canUpgradeAny(){
+ return UPGRADES.some(u=>{const lv=meta.upgrades[u.id]||0;return lv<u.costs.length&&meta.fish>=u.costs[lv]});
+}
 function affordableUpgrade(){
  for(const cat of ['scooter','bowl','helmet']){
   const owned=meta.owned[cat]||[];
@@ -3231,12 +3372,16 @@ function affordableUpgrade(){
    if(it.price>0&&!owned.includes(it.id)&&meta.fish>=it.price)return {cat,item:it};
   }
  }
+ for(const u of UPGRADES){
+  const lv=meta.upgrades[u.id]||0;
+  if(lv<u.costs.length&&meta.fish>=u.costs[lv])return {cat:'upgrade',item:{name:u.name+'Lv'+(lv+1)}};
+ }
  return null;
 }
 function activeSkins(){return Object.assign({},meta.equipped,trialSkins)}
 function getTrialCount(cat,id){return Number(meta.trialCounts?.[cat]?.[id])||0}
 function computePerks(){
- const eq=activeSkins(),out={rescueBonus:0,perfectWindow:.42,windMul:1,motorMul:1,rollbackMul:1,shockMul:1,slipBonus:0,spillMul:1,fishMul:1};
+ const eq=activeSkins(),out={rescueBonus:0,perfectWindow:.42,windMul:1,motorMul:1,rollbackMul:1,shockMul:1,slipBonus:0,spillMul:1,fishMul:1,magnetRadius:0};
  for(const cat of ['helmet','scooter','bowl']){
   const it=SHOP[cat]?.find(x=>x.id===eq[cat]);
   if(!it||!it.cfg)continue;
@@ -3251,6 +3396,12 @@ function computePerks(){
   if(g.spillMul!=null)out.spillMul*=g.spillMul;
   if(g.fishMul!=null)out.fishMul*=g.fishMul;
  }
+ // 车库 4 项永久强化天赋叠加
+ const u=meta.upgrades||{};
+ if(u.shock>0)out.spillMul*=(1-u.shock*.04);
+ if(u.motor>0){out.motorMul*=(1+u.motor*.03);out.rollbackMul*=(1-u.motor*.05)}
+ if(u.magnet>0)out.magnetRadius+=u.magnet*.85;
+ if(u.hands>0){out.rescueBonus+=u.hands*.03;out.perfectWindow=max(out.perfectWindow,.42+u.hands*.02)}
  return out;
 }
 function activePerkTags(){
@@ -3259,6 +3410,8 @@ function activePerkTags(){
   const it=SHOP[cat]?.find(x=>x.id===eq[cat]);
   if(it&&it.short)tags.push(it.short);
  }
+ const uSum=(meta.upgrades?.shock||0)+(meta.upgrades?.motor||0)+(meta.upgrades?.magnet||0)+(meta.upgrades?.hands||0);
+ if(uSum>0&&tags.length<3)tags.push('强化Lv.'+uSum);
  return tags;
 }
 function applySkins(){Art.setSkins(activeSkins())}
@@ -3678,6 +3831,15 @@ function menu(){
  rect(16,gy2-11,98,26,13,'#c98d48',ink,2.1);
  rect(16,gy2-13+gd,98,26,13,'#fff8df',ink,2.1);
  text('🐟 '+meta.fish,65,gy2+gd,13.5,tea,900);hit('garage',65,gy2,106,34)
+ // CADPA 8+ 适龄提示徽标（双端过审必备，点击可看完整说明）
+ rect(16,gy2+18,42,21,6,'#18a05e',white,1.8);
+ text('8+',37,gy2+28.5,12,white,950);hit('age-info',37,gy2+28.5,48,28);
+ // 抖音侧边栏复访福利（仅抖音端支持侧边栏且今日未领时展示）
+ if(Plat&&Plat.isTT&&Plat.sidebarAvailable&&meta.sidebarDay!==todayKey()){
+  rect(64,gy2+18,104,21,10.5,'#ff6044',ink,1.6);
+  text(Plat.fromSidebar?'🎁 领侧边栏50🐟':'🎁 侧边栏+50🐟',116,gy2+28.5,10,white,950);
+  hit('sidebar-bonus',116,gy2+28.5,108,28);
+ }
  rect(306,gy2-11,98,26,13,'#c98d48',ink,2.1);
  rect(306,gy2-13+gd,98,26,13,up?'#fff1b8':'#fff8df',ink,2.1);
  text('车库·图鉴',355,gy2+gd,13.5,ink,900);hit(up?'goto-upgrade':'garage',355,gy2,106,34)
@@ -3700,7 +3862,7 @@ function menu(){
  disk('prev',85,row,'back',18.5);disk('next',335,row,'next',18.5);
  const unlocked=isUnlocked(route);
  if(!unlocked){
-  const lockName=daily?'🔥 每日地狱单':endless?'∞ 外卖高峰':('0'+(route+1)+' '+lookup.name);
+  const lockName=daily?'🔥 每日地狱单':endless?'∞ 外卖高峰':(routeNo(route)+' '+lookup.name);
   const reqName=daily||endless?levels[0].name:levels[route-1].name;
   text('🔒 '+lockName,210,row-10,20,'#dfe9ec',900,'center','#21485c',3)
   text('通关「'+reqName+'」解锁',210,row+15,14,'#ffe8a6',850,'center','#21485c',2.5)
@@ -3714,23 +3876,24 @@ function menu(){
  }else if(endless){
   const rk=SoupSim.getRushRank(meta.bestRush.orders).cur;
   text('∞   外卖高峰',210,row-10,22,'#ffe966',950,'center','#21485c',3.2)
-  const rushTxt=meta.bestRush.orders>0?(rk.title+' · 最高 '+meta.bestRush.orders+' 单'):'限时抢单 · 段位晋级 · 随机奇葩单';
-  text(rushTxt,210,row+15,13.5,'#fffde8',850,'center','#21485c',2.5)
+  const rushTxt=meta.bestRush.orders>0?(rk.title+' · 最高 '+meta.bestRush.orders+' 单 · 囤鱼干圣地'):'限时抢单 · 囤小鱼干买道具换新车';
+  text(rushTxt,210,row+15,13,'#fffde8',850,'center','#21485c',2.5)
   pill('play','开始高峰',210,ctaY,260,clamp((foot-ctaY)*.64,55,68),'gold','go',27)
  }else{
   let b=best[route];
   if(b){
-   text(lookup.name,210,row-10,22,white,900,'center','#21485c',3)
+   text(routeNo(route)+'  '+lookup.name,210,row-10,22,white,900,'center','#21485c',3)
    badgeScore(210,row+15,route)
   }else{
-   text('0'+(route+1)+'   '+lookup.name,210,row-10,22,white,900,'center','#21485c',3)
+   text(routeNo(route)+'  '+lookup.name,210,row-10,22,white,900,'center','#21485c',3)
    const limTxt=lookup.limitTime?' · 限时'+lookup.limitTime+'s':'';
    text('及格'+lookup.passSoup+'%'+limTxt+' · '+(lookup.diffLabel||''),210,row+15,13,'#fff6c8',850,'center','#21485c',2.4)
   }
   pill('play','开始送餐',210,ctaY,260,clamp((foot-ctaY)*.64,55,68),'gold','go',27)
  }
  const instr=landscape?'按住鼠标或空格加速，松开减速':'按住屏幕加速，松手减速';
- text(instr,210,(foot+ctaY)*.5+16,15,'#f6ffff',700,'center','#215165',2)
+ text(instr,210,(foot+ctaY)*.5+7,14,'#f6ffff',750,'center','#215165',2)
+ text('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。',210,foot-10,9.5,'#c8ecf8',700,'center',null,0,400)
 }
 
 
@@ -3753,11 +3916,12 @@ function guidance(){
  const data=(button,color,hint,label='',symbol='')=>({button,color,hint,label,symbol,sig})
  const green='#087e73',blue='#117ba4',alert='#de4128';
  if(mode==='ready'||mode==='pause'&&prevState==='ready'){
-  const label=practice?drills[route]:isDaily()?'🔥 今日地狱单！':isEndless()?'外卖高峰开始！':['牛肉面出发喽！','柠檬坡道','灯塔快线','浪花栈道','星空夜市'][route]
+  const trR=activeTrack();
+  const label=practice?drills[route]:isDaily()?'🔥 今日地狱单！':isEndless()?'外卖高峰开始！':routeNo(route)+' '+trR.name;
   const hint=practice?['按到碗弹起，立刻松手','坡顶松手，让车自己滑下去','按住冲刺，飞过去！'][route]:
    isDaily()?'留住 82% 余汤且 49 秒内送达，首通赏 100🐟':
-   isEndless()?'每单独立倒计时，连送冲刺海港单王段位！':
-   [landscape?'按住空格或鼠标起步':'按住屏幕任意位置起步','下坡会自己提速，记得松手','遇到断桥要加速飞跃','湿滑路面提前松手，跳板加速起飞','顺风易超速，逆风多给油'][route]
+   isEndless()?'每单独立倒计时，囤小鱼干冲刺海港单王！':
+   [landscape?'按住空格或鼠标起步':'按住屏幕任意位置起步','下坡会自己提速，记得松手','遇到断桥要按住加速飞跃','湿滑路面提前松手，跳板加速起飞','顺风易超速，逆风多给油','多地形副本！善用道具与车库装备','3连断桥峡谷！可带断桥助推器','强风台风码头，抗风头盔很管用','魔鬼夜市高难副本，控速稳汤！','终极 BOSS 90% 余汤，全副武装冲！'][route]||'保持稳汤，准时送达！'
   return data('按住加速',green,hint,label,'ready')
  }
  if(s.pop?.kind==='rescue'){
@@ -3768,6 +3932,9 @@ function guidance(){
   return data(pressed?'继续按住':'按住加速',blue,'等碗弹起再松手','', 'drill')
  }
  if(sig?.bridge&&s.x<sig.f.gapStart){
+  if(s.bridgeBoost){
+   return data(pressed?'冲刺中':'按住冲刺',green,'断桥助推器已就绪，自动满速飞跃！','🚀 断桥助推就绪','bridge')
+  }
   const fast=s.v>=sig.f.safe
   return data(pressed?'冲刺中':'按住冲刺',fast?green:blue,'起跳至少 '+sig.limit+' km/h',fast?'速度够了，冲！':(sig.spring?'弹跳跳板 · 加速！':'断桥 · 加速！'),'bridge')
  }
@@ -3851,7 +4018,8 @@ function hud(){
  let lv=activeTrack(),pct=clamp(s.soup,0,100),jolt=flinch>0?sin(t*58)*2:0;
  const card=lv.endless?(lv.orderCard||SoupSim.RUSH_ORDERS[0]):null;
  const passSoup=practice?50:lv.endless?(card.passSoup||50):(lv.passSoup||50);
- const lim=practice||lv.endless?0:(lv.limitTime||0);
+ const baseLim=practice||lv.endless?0:(lv.limitTime||0);
+ const lim=baseLim?baseLim+(s.timeBonus||0):0;
  let y=top+17;
  // 汤量 + 及格余汤刻度线
  rect(15+jolt,y+4,207,62,21,'#734c30',ink,2.7)
@@ -3888,7 +4056,7 @@ function hud(){
  }
  icon('flag',391,bar,1.03);Art.iconCat(c,x+4,bar+2,.205,'smile',t)
  const rk=lv.endless?SoupSim.getRushRank(lv.orders):null;
- const leftLabel=practice?drills[route]:lv.endless?(rk.cur.title+' · 第'+(lv.orders+1)+'单'):lv.daily?'🔥 每日地狱单':lv.name;
+ const leftLabel=practice?drills[route]:lv.endless?(rk.cur.title+' · 第'+(lv.orders+1)+'单'):lv.daily?'🔥 每日地狱单':(routeNo(route)+' '+lv.name);
  const rightLabel=lv.endless?(card.tag+' · '+max(0,ceil(goal-s.x))+'m'):('还剩 '+max(0,ceil(goal-s.x))+' 米');
  text(leftLabel,19,bar+28,lv.endless?14.5:16,ink,900,'left',cream,3.4)
  text(rightLabel,400,bar+28,lv.endless?13.5:16,lv.endless?sea:ink,900,'right',cream,3.4)
@@ -4086,8 +4254,16 @@ function crashReceipt(water=false){
  text(statLine,210,mid+103,13,'#9d6338',800)
  const y=top+room*.835
  const reviveSoup=min(92,max(85,(tr.passSoup||50)+5));
- const canRevive=!practice&&!revivedThisRun&&Ad&&Ad.canReward()&&(tr.endless?(tr.orders>=1||s.x>=60):s.x>=tr.length*.25);
- if(canRevive)pill('ad-revive','▶ 看视频复活 ('+reviveSoup+'%汤)',210,y-64,254,48,'teal','',17);
+ const eligRev=!practice&&!revivedThisRun&&(tr.endless?(tr.orders>=1||s.x>=60):s.x>=tr.length*.25);
+ const canAdRev=eligRev&&Ad&&Ad.canReward(),canFishRev=eligRev&&meta.fish>=60;
+ if(canAdRev&&canFishRev){
+  pill('ad-revive','▶ 视频复活',126,y-64,154,46,'teal','',15.5);
+  pill('fish-revive','🐟60 直接复活',294,y-64,154,46,'gold','',15.5);
+ }else if(canAdRev){
+  pill('ad-revive','▶ 看视频复活 ('+reviveSoup+'%汤)',210,y-64,254,48,'teal','',17);
+ }else if(canFishRev){
+  pill('fish-revive','🐟 60 小鱼干复活 ('+reviveSoup+'%汤)',210,y-64,264,48,'gold','',16);
+ }
  pill('retry','再试一次',210,y,237,56,'gold','again',23)
  if(isMini){
   text('返回选关',135,y+62,17,white,900,'center','#1b4658',3);hit('home',135,y+63,130,42)
@@ -4396,14 +4572,28 @@ function renderRun(){
  hud()
  if(mode==='drillResult'||mode==='result'||mode==='pause')return
  signPanel(max(top+201,top+screen*.272),ui)
- // 起步前防洒盖道具入口（第 2 关起或卡关重开时提供，对标《羊了个羊》开局助力）
- if(mode==='ready'&&!practice&&!s.shield&&Ad&&Ad.canReward()&&(route>=1||(meta.tries[route]||0)>=2)){
-  const sy=max(top+276,top+screen*.368);
-  pill('ad-shield','▶ 看视频领防洒盖 (稳汤+免飞)',210,sy,278,38,'teal','',14.5);
+ // 起步前「副本道具补给栏」：小鱼干直买或看视频免费领（防洒盖 / 加时+8s / 断桥助推器）
+ if(mode==='ready'&&!practice&&(route>=1||(meta.tries[route]||0)>=2)){
+  const sy=max(top+276,top+screen*.372),cw=118,ch=58,gap=8,x0=25;
+  text('开局道具（现有 '+meta.fish+' 🐟）',210,sy-12,12.5,'#fffbe4',900,'center','#1b4658',3);
+  for(let i=0;i<RUN_PROPS.length;i++){
+   const pr=RUN_PROPS[i],px=x0+i*(cw+gap);
+   const on=(pr.id==='shield'&&s.shield)||(pr.id==='time'&&s.timeBonus>0)||(pr.id==='boost'&&s.bridgeBoost);
+   const canFish=meta.fish>=pr.price,canAd=!on&&!canFish&&Ad&&Ad.canReward();
+   rect(px,sy+3,cw,ch,14,'#9e6432',ink,2.2);
+   rect(px,sy,cw,ch,14,on?'#e2fff5':'#fffbe8',on?'#11949c':ink,2.2);
+   text(pr.name,px+cw/2,sy+14,13,on?sea:ink,950);
+   text(pr.desc,px+cw/2,sy+29,10.2,tea,800);
+   const bBg=on?'#159b94':canFish?'#ffca2b':canAd?'#1db4b8':'#d6c8b2';
+   const bTxt=on?'✓ 已装备':canFish?('🐟 '+pr.price):canAd?'▶ 免费领':('🐟 '+pr.price);
+   rect(px+12,sy+37,cw-24,17,8.5,bBg,ink,1.4);
+   text(bTxt,px+cw/2,sy+45.5,10.5,on||canAd?white:ink,950);
+   if(!on)hit('prop-'+pr.id,px+cw/2,sy+ch/2,cw,ch+4);
+  }
  }
  let hub=top+screen*.863;
  dashboard(hub,ui)
- const lvCur=activeTrack(),pReq=practice||lvCur.endless?50:(lvCur.passSoup||50),tLim=practice||lvCur.endless?0:(lvCur.limitTime||0);
+ const lvCur=activeTrack(),pReq=practice||lvCur.endless?50:(lvCur.passSoup||50),tLim=practice||lvCur.endless?0:(lvCur.limitTime?(lvCur.limitTime+(s.timeBonus||0)):0);
  let msg=mode==='ready'?('留住 '+pReq+'% 余汤'+(tLim?'且 '+tLim+' 秒内送达':'就能交单')):ui.symbol==='rollback'?'上坡松手会往后倒，快按住油门！':ui.symbol==='brake'?(pressed?'过坡前松手，让速度回到绿区':'等速度回到绿区再加速'):ui.symbol==='save'?'接住后再加速':ui.symbol==='catch'?'松手就能救回这碗面':ui.symbol==='drill'?'碗弹起来时再松手':ui.symbol==='bridge'?'断桥需要加速通过':s.jump?'准备落地':ui.symbol==='glide'?'松手滑行，留意坡底':route===0?'按住加速  ·  松开减速':''
  if(mode==='ready'&&practice)msg='练习不计入送餐成绩'
  if(msg)text(msg,210,min(H-bot-16,hub+76),15,'#fffde8',800,'center','#224e64',2.5)
@@ -4457,13 +4647,39 @@ function garageModal(){
    text('进阶装备自带加成',306,py+9,10.5,tea,850);
    text('试驾满次永久拥有',306,py+21,10,'#118075',850);
   }
-  // 分类切换
-  const cats=[['helmet','头盔'],['scooter','电摩'],['bowl','汤碗']];
-  for(let i=0;i<3;i++){
-   const [cid,cname]=cats[i],cx=96+i*114,cy=y+206,on=garageCat===cid;
-   rect(cx-46,cy-14,92,28,14,on?'#179da6':'#fff7dd',ink,2.2)
-   text(cname,cx,cy,14.5,on?white:ink,900);hit('cat-'+cid,cx,cy,94,32)
+  // 分类切换（头盔 / 电摩 / 汤碗 / 强化）
+  const cats=[['helmet','头盔'],['scooter','电摩'],['bowl','汤碗'],['upgrade','强化']];
+  for(let i=0;i<4;i++){
+   const [cid,cname]=cats[i],cx=83+i*85,cy=y+206,on=garageCat===cid;
+   rect(cx-39,cy-14,78,28,14,on?'#179da6':'#fff7dd',ink,2.2)
+   text(cname,cx,cy,14,on?white:ink,900);hit('cat-'+cid,cx,cy,80,32)
+   if(cid==='upgrade'&&!on&&canUpgradeAny())o(cx+31,cy-10,5.5,'#f03e2f',white,1.5);
   }
+  if(garageCat==='upgrade'){
+   // 2x2 永久强化天赋卡片（减震悬挂 / 涡轮电机 / 吸鱼磁铁 / 端碗神技）
+   for(let i=0;i<UPGRADES.length;i++){
+    const u=UPGRADES[i],col=i%2,rw=floor(i/2);
+    const bx=44+col*172,by=y+230+rw*134,bw=160,bh=124;
+    const lv=meta.upgrades[u.id]||0,maxed=lv>=u.costs.length,cost=maxed?0:u.costs[lv],canBuy=!maxed&&meta.fish>=cost;
+    rect(bx,by+4,bw,bh,18,'#dfbc86',ink,2.4);
+    rect(bx,by,bw,bh,18,maxed?'#e8fff8':'#fffdf3',maxed?'#11949c':ink,maxed?3:2.4);
+    text(u.name,bx+14,by+22,15,ink,950,'left');
+    text('Lv.'+lv+'/5',bx+bw-14,by+22,13,maxed?sea:tea,950,'right');
+    // 5 格等级进度条
+    for(let k=0;k<5;k++){
+     rect(bx+14+k*27,by+38,22,8,4,k<lv?'#ffca2b':'#e6d9be',ink,1.2);
+    }
+    text(u.desc,bx+bw/2,by+61,11,tea,800,'center',null,0,140);
+    rect(bx+10,by+71,bw-20,16,8,'#e4faf2',null,0);
+    text('当前：'+u.fmt(lv),bx+bw/2,by+79,10.5,'#0e7a70',900);
+    const bBg=maxed?'#169da6':canBuy?'#ffbd22':'#d9cdb8';
+    const bTxt=maxed?'MAX 已满级':'🐟 '+cost+' 升级';
+    rect(bx+14,by+93,bw-28,23,11.5,bBg,ink,1.8);
+    text(bTxt,bx+bw/2,by+104.5,12,maxed?white:ink,950);
+    if(!maxed)hit('upg-'+u.id,bx+bw/2,by+bh/2,bw,bh);
+   }
+   text('永久天赋叠加生效（正式关/地狱单/高峰均生效）',210,y+502,11,tea,800);
+  }else{
   // 2x2 可爱装备实物 + 轻加成 + 试驾进度卡片
   const items=SHOP[garageCat],owned=meta.owned[garageCat],eq=trialSkins[garageCat]||meta.equipped[garageCat];
   for(let i=0;i<items.length;i++){
@@ -4496,6 +4712,7 @@ function garageModal(){
    hit((canTrial?'trial-':'buy-')+garageCat+'-'+it.id,bx+bw/2,by+bh/2,bw,bh)
   }
   text('小鱼干直购，或累计试驾满 2/3/4 次永久解锁',210,y+502,11.5,tea,800)
+  }
  }else{
   // 2x4 图鉴成就网格
   text('每解锁 1 项图鉴额外奖励 20 小鱼干',210,y+72,14,tea,800)
@@ -4588,7 +4805,7 @@ function overlay(){
    let pop=1+max(0,1-(dt-.08*i)*3)*.25*sin(clamp(dt-.08*i,0,.33)*9.45);
    hexStar(210+(i-1)*54,y+59+(i===1?-9:0),(i===1?27:21)*pop,i<rating?'#ffd137':'#d4cdb7',i<rating?ink:'#a58d74')
   }
-  const passSoup=tr.passSoup||50,lim=tr.limitTime||0;
+  const passSoup=tr.passSoup||50,lim=tr.limitTime?(tr.limitTime+(s.timeBonus||0)):0;
   let reply=failReason==='timeout'?'面都坨了，下次快点骑！':s.soup>=99.98?'一滴没洒！你是怎么骑的？':s.soup>=90?'面还烫嘴呢，给你好评！':s.soup>=passSoup?'好香！这单算你过关！':s.soup>=25?'汤撒太多了，差一点点！':s.soup>0?'就剩两根葱了？':'你给我送了个碗？'
   let headline=tr.daily&&ok?'🔥 地狱单通关！':rating===3?'完美送达！':!ok?(failReason==='timeout'?'超时退单啦！':'余汤不够 '+passSoup+'%！'):s.t>tr.par?'晚到了一会儿':'送餐成功！'
   text(headline,210,y+112,28,tr.daily&&ok?red:ink,950)
@@ -4626,9 +4843,17 @@ function overlay(){
   }else{text('返回路线选择',210,y+448,17,tea);hit('home',210,y+448,190,48)}
   if(ok&&!practice&&!doubledThisRun&&lastFishGain>=15&&Ad&&Ad.canReward()){
    pill('ad-double','▶ 看视频双倍小鱼干 (+'+lastFishGain+'🐟)',210,min(H-bot-28,y+h+34),296,44,'teal','',16)
-  }else if(!ok&&!practice&&!rescuedFinish&&!s.crash&&s.x>=tr.length&&Ad&&Ad.canReward()&&s.soup+15>=passSoup&&(!lim||s.t<=lim+12)){
-   const rTxt=failReason==='timeout'?'▶ 看视频免超时 · 立刻过关！':'▶ 看视频加汤 +15% · 立刻过关！';
-   pill('ad-rescue-finish',rTxt,210,min(H-bot-28,y+h+34),308,44,'teal','',16)
+  }else if(!ok&&!practice&&!rescuedFinish&&!s.crash&&s.x>=tr.length&&s.soup+15>=passSoup&&(!lim||s.t<=lim+12)){
+   const canAdRes=Ad&&Ad.canReward(),canFishRes=meta.fish>=60,byRes=min(H-bot-28,y+h+34);
+   const shortLabel=failReason==='timeout'?'免超时过关':'加汤+15%过关';
+   if(canAdRes&&canFishRes){
+    pill('ad-rescue-finish','▶ 视频'+shortLabel,126,byRes,156,42,'teal','',13.5);
+    pill('fish-rescue-finish','🐟60 '+shortLabel,294,byRes,156,42,'gold','',13.5);
+   }else if(canAdRes){
+    pill('ad-rescue-finish','▶ 看视频'+shortLabel+'！',210,byRes,296,44,'teal','',16);
+   }else if(canFishRes){
+    pill('fish-rescue-finish','🐟 60 小鱼干'+shortLabel+'！',210,byRes,296,44,'gold','',15.5);
+   }
   }
  } else if(paused){
   Art.iconCat(c,210,y,.6,'',t)
@@ -4656,6 +4881,44 @@ function overlay(){
   pill('close','知道啦',210,y+406,225,55)
  }
 }
+function ageModal(){
+ hits=[];
+ const mid=(H+top-bot)*.5,h=360,y=mid-h/2;
+ c.fillStyle='rgba(24,39,57,.58)';c.fillRect(0,0,W,H);
+ rect(34,y+8,352,h,28,'#d9954c',ink,3.6);
+ rect(34,y,352,h,28,cream,ink,3.6);
+ rect(44,y+10,332,h-20,22,null,'#f1d098',2);
+ rect(180,y+24,60,30,8,'#18a05e',white,2);text('8+',210,y+39,18,white,950);
+ text('适龄提示说明',210,y+76,22,ink,950);
+ const lines=[
+  '1. 本游戏为休闲单指平衡送餐类小游戏，适用于年满 8 周岁及以上的用户，建议未成年人在家长监护下使用。',
+  '2. 本游戏画风卡通明快，不含暴力、血腥或不良导向内容，无游戏内付费充值。',
+  '3. 游戏中设有适度娱乐提示，请合理安排游戏时间，保护视力，避免沉迷。'
+ ];
+ let ly=y+112;
+ for(const ln of lines){
+  for(let i=0;i<ln.length;i+=22){
+   text(ln.slice(i,i+22),60,ly,13,tea,750,'left');ly+=20;
+  }
+  ly+=6;
+ }
+ pill('close','我知道了',210,y+h-44,200,46,'gold','',18);
+}
+function sidebarModal(){
+ hits=[];
+ const mid=(H+top-bot)*.5,h=310,y=mid-h/2;
+ c.fillStyle='rgba(24,39,57,.58)';c.fillRect(0,0,W,H);
+ rect(36,y+8,348,h,28,'#d9954c',ink,3.6);
+ rect(36,y,348,h,28,cream,ink,3.6);
+ Art.iconCat(c,210,y-4,.58,'smile',t);
+ text('抖音侧边栏复访福利',210,y+62,22,ink,950);
+ const readyClaim=Plat&&Plat.fromSidebar;
+ text(readyClaim?'欢迎从抖音侧边栏回来！':'从抖音首页侧边栏回到本游戏',210,y+112,16,sea,900);
+ text(readyClaim?'点击下方立即领取今日专属福利：':'每日可免费领取专属小鱼干补给：',210,y+142,14.5,tea,800);
+ text('+50 小鱼干 🐟',210,y+182,26,red,950);
+ pill(readyClaim?'claim-sidebar':'go-sidebar',readyClaim?'立即领取 +50🐟':'前往抖音侧边栏',210,y+242,230,48,'gold','go',18);
+ text('稍后再说',210,y+286,14,tea,800);hit('close',210,y+286,140,34);
+}
 function draw(){
  if(isMini&&offX>0){
   c.setTransform(1,0,0,1,0,0);
@@ -4667,10 +4930,12 @@ function draw(){
  }
  c.lineCap=c.lineJoin='round';c.globalAlpha=1;hits=[];
  ambient();
- if(['menu','help','practice','garage'].includes(mode)){
+ if(['menu','help','practice','garage','age','sidebar'].includes(mode)){
   menu()
   if(mode==='practice')practiceMenu();
   if(mode==='garage')garageModal();
+  if(mode==='age')ageModal();
+  if(mode==='sidebar')sidebarModal();
   if(mode==='help')overlay()
   drawToast();mockAdModal();
   if(isMini&&offX>0)c.restore();
@@ -4715,7 +4980,7 @@ function settle(){
   say((wet?'落水了！':s.crash?'碗碎了！':failReason==='timeout'?'超时退单！':'外卖高峰结束，')+'连续送达'+lv.orders+'单，里程'+floor(s.x)+'米。')
   return
  }
- const passSoup=lv.passSoup||50,twoStar=lv.twoStar||75,lim=lv.limitTime||0;
+ const passSoup=lv.passSoup||50,twoStar=lv.twoStar||75,lim=lv.limitTime?(lv.limitTime+(s.timeBonus||0)):0;
  const timeExpired=lim>0&&s.t>lim;
  const passed=s.x>=lv.length&&s.soup>=passSoup&&!timeExpired;
  failReason=passed?'':(timeExpired&&s.soup>=passSoup?'timeout':'soup');
@@ -4755,7 +5020,7 @@ function reviveRide(){
  s.soup=max(s.soup,reviveSoup);if(tr.limitTime>0)s.t=max(0,s.t-4);if(tr.endless)orderTimer=max(orderTimer,14);
  s.done=false;s.crash=null;s.pop=null;s.jump=null;
  mode='ready';acc=0;cam=s.y*P;camX=X;shake=flinch=spilled=burst=0;drops=[];dust=[];leaves=[];rings=[];pops=[];
- cleared=tr.features.filter(f=>f.end+1<rx).length-1;lastSign=-1;
+ cleared=tr.features.filter(f=>f.end+1<rx).length-1;lastSign=-1;lastBridgeWarn=-1;
  Sound.active(true);Sound.roll(0);Sound.tension(0);Sound.effect('coin');haptic('medium');
  toast={text:'已扶稳汤碗！余汤恢复 '+reviveSoup+'%，继续冲！',age:0,dur:2.4};
  say('已原地复活，按住屏幕或空格键继续送餐');
@@ -4771,7 +5036,7 @@ function start(){
  s.practice=!!practice;
  s.perks=practice?null:computePerks();
  orderTimer=custom?.endless?SoupSim.orderTimeLimit(custom.orderSpan,0,custom.orderCard):0;
- mode='ready';acc=0;cam=shake=flinch=spilled=burst=0;camX=X;lastDrop=-5;drops=[];dust=[];leaves=[];rings=[];pops=[];cleared=-1;lastSign=-1;
+ mode='ready';acc=0;cam=shake=flinch=spilled=burst=0;camX=X;lastDrop=-5;drops=[];dust=[];leaves=[];rings=[];pops=[];cleared=-1;lastSign=-1;lastBridgeWarn=-1;
  if(practice){s.x=practice.start;practice.complete=false;practice.slid=0;practice.jumped=false;cleared=route===0?-1:0}
  else if(custom?.daily){
   const d=todayKey();meta.dailyTries=(meta.dailyTriesDate===d?(meta.dailyTries||0):0)+1;meta.dailyTriesDate=d;saveMeta();
@@ -4789,12 +5054,44 @@ function resume(){cancel();mode=prevState;acc=0;last=Plat?Plat.now():performance
 function change(n){
  route=(route+TOTAL_ROUTES+n)%TOTAL_ROUTES;backKey='';say(isDaily()?'每日地狱单':isEndless()?'外卖高峰':levels[route].name)
 }
+function equipRunProp(pid){
+ if(pid==='shield'){s.shield=true;s.shieldSaves=1;toast={text:'🛡️ 防洒盖已装备！洒汤减半 + 1次免飞',age:0,dur:2.4}}
+ else if(pid==='time'){s.timeBonus=(s.timeBonus||0)+8;if(activeTrack().endless)orderTimer+=8;toast={text:'⏱️ 保温加时箱已装备！本局限时 +8 秒',age:0,dur:2.4}}
+ else if(pid==='boost'){s.bridgeBoost=true;toast={text:'🚀 断桥助推器已装备！过断桥绝不落水',age:0,dur:2.4}}
+ Sound.effect('coin');haptic('medium');
+}
 function action(id){
  if(!id)return;
  if(id==='sound'){Sound.toggle();Sound.effect('tap');draw();return}
  Sound.start();Sound.effect('tap');
  if(id==='prev')change(-1);
  else if(id==='next')change(1);
+ else if(id==='age-info'){cancel();mode='age';syncBanner();say('适龄提示 8+')}
+ else if(id==='sidebar-bonus'){cancel();mode='sidebar';syncBanner();say('抖音侧边栏复访福利')}
+ else if(id==='go-sidebar'){if(Plat)Plat.goSidebar(()=>{toast={text:'请从抖音首页侧边栏重新进入本游戏',age:0,dur:2.4};draw()});mode='menu'}
+ else if(id==='claim-sidebar'){
+  if(meta.sidebarDay!==todayKey()){
+   meta.sidebarDay=todayKey();earnFish(50);Sound.effect('coin');
+   toast={text:'🎁 侧边栏复访奖励到账！+50 小鱼干',age:0,dur:2.6};
+  }
+  mode='menu';syncBanner();
+ }
+ else if(id.startsWith('prop-')){
+  const pid=id.slice(5),pr=RUN_PROPS.find(x=>x.id===pid);
+  if(pr){
+   if(meta.fish>=pr.price){
+    meta.fish-=pr.price;saveMeta();equipRunProp(pid);
+   }else if(Ad&&Ad.canReward()){
+    Ad.showRewarded('prop_'+pid,pr.adTitle,res=>{
+     if(res.ok)equipRunProp(pid);
+     else toast={text:res.message||'未看完视频',age:0,dur:2.0};
+     draw();
+    });
+   }else{
+    Sound.effect('brake');toast={text:'小鱼干不足（需要 '+pr.price+' 🐟），去外卖高峰囤鱼干吧！',age:0,dur:2.2};
+   }
+  }
+ }
  else if(id==='goto-upgrade'){
   const up=affordableUpgrade();
   if(up){garageTab='shop';garageCat=up.cat}
@@ -4815,8 +5112,30 @@ function action(id){
    draw();
   });
  }
+ else if(id.startsWith('upg-')){
+  const uid=id.slice(4),u=UPGRADES.find(x=>x.id===uid);
+  if(u){
+   const lv=meta.upgrades[uid]||0;
+   if(lv<u.costs.length&&meta.fish>=u.costs[lv]){
+    meta.fish-=u.costs[lv];meta.upgrades[uid]=lv+1;saveMeta();Sound.effect('perfect');
+    toast={text:u.name+' 升至 Lv.'+(lv+1)+'！（'+u.fmt(lv+1)+'）',age:0,dur:2.4};say(u.name+'升级成功');
+   }else if(lv<u.costs.length){
+    Sound.effect('brake');toast={text:'小鱼干不足，还差 '+(u.costs[lv]-meta.fish)+' 🐟',age:0,dur:1.8};
+   }
+  }
+ }
+ else if(id==='fish-revive'&&meta.fish>=60&&!revivedThisRun){
+  meta.fish-=60;saveMeta();reviveRide();
+ }
+ else if(id==='fish-rescue-finish'&&meta.fish>=60&&!rescuedFinish){
+  const tr=activeTrack(),pReq=tr.passSoup||50,lim=tr.limitTime?(tr.limitTime+(s.timeBonus||0)):0;
+  meta.fish-=60;rescuedFinish=true;saveMeta();
+  if(s.soup<pReq)s.soup=min(100,s.soup+15);
+  if(lim&&s.t>lim)s.t=max(.1,lim-.1);
+  settle();toast={text:'已花 60 🐟 紧急加汤过关！',age:0,dur:2.4};
+ }
  else if(id==='ad-rescue-finish'&&Ad){
-  const tr=activeTrack(),pReq=tr.passSoup||50,lim=tr.limitTime||0;
+  const tr=activeTrack(),pReq=tr.passSoup||50,lim=tr.limitTime?(tr.limitTime+(s.timeBonus||0)):0;
   Ad.showRewarded('rescue_finish',failReason==='timeout'?'加急免超时 · 立刻过关':'紧急加汤 +15% · 立刻过关',res=>{
    if(res.ok&&!rescuedFinish){
     rescuedFinish=true;
@@ -4947,7 +5266,7 @@ function update(dt){
  pops=pops.filter(pp=>pp.a<.85);
  if(hitstop>0){hitstop=max(0,hitstop-dt);return}
  const was=s.soup,prevPop=s.pop,prevJump=s.jump,catches=s.catches,prevPerfect=s.perfectCatches,bounces=s.bounces,prevShield=s.shieldTriggered;
- const prevFish=s.pickupFish,prevBub=s.bubbleCount,prevBroth=s.brothCount,prevCrabHit=s.crabHits,prevCrabDodge=s.crabDodges;
+ const prevFish=s.pickupFish,prevBub=s.bubbleCount,prevBroth=s.brothCount,prevCrabHit=s.crabHits,prevCrabDodge=s.crabDodges,prevBoost=s.bridgeBoostTriggered;
  if(tr.endless){
   orderTimer-=dt;
   if(orderTimer<=0){orderTimer=0;failReason='timeout';s.done=true;settle();return}
@@ -5032,6 +5351,9 @@ function update(dt){
  leaves=leaves.filter(lf=>lf.a<1.4&&lf.x>-20);
  shake=max(0,shake-dt*3);flinch=max(0,flinch-dt);burst=max(0,burst-dt)
  Sound.roll(abs(s.v))
+ if(s.bridgeBoostTriggered>prevBoost){
+  Sound.effect('spring');haptic('medium');good('🚀 断桥助推飞跃！',.9,'#6ff7ff');
+ }
  const sig=signal()
  if(sig&&sig.warning&&lastSign!==sig.index){
   lastSign=sig.index;
@@ -5114,6 +5436,7 @@ if(isMini){
  if(Plat.api.onTouchCancel)Plat.api.onTouchCancel(e=>{const t=(e.changedTouches||e.touches||[])[0];onCancel(t?t.identifier??0:pointer)});
  Plat.onResize(resize);
  Plat.initShare(sharePayload);
+ Plat.initSidebar(()=>{if(mode==='menu')draw()});
 }else{
  cv.addEventListener('pointerdown',e=>{
   if(e.button!==0||pointer!==null)return;
@@ -5142,13 +5465,13 @@ if(isMini){
   if(k==='KeyT'&&mode==='menu')return action('practice');
   if(k==='KeyG'&&mode==='menu')return action('garage');
   if(mode==='practice'&&/^Digit[123]$/.test(k))return action('drill'+(Number(k.slice(-1))-1))
-  if(k==='KeyR'&&!['menu','help','practice','garage'].includes(mode))return action('retry');
+  if(k==='KeyR'&&!['menu','help','practice','garage','age','sidebar'].includes(mode))return action('retry');
   if(k==='Escape'||k==='KeyP'){
-   if(mode==='pause')action('resume');else if(mode==='help'||mode==='practice'||mode==='garage')action('close');else if(mode==='result'||mode==='drillResult')action('home');else pause()
+   if(mode==='pause')action('resume');else if(['help','practice','garage','age','sidebar'].includes(mode))action('close');else if(mode==='result'||mode==='drillResult')action('home');else pause()
   }else if(mode==='menu'){
    if(k==='ArrowLeft'||k==='ArrowRight')action(k==='ArrowLeft'?'prev':'next')
    if(k==='Enter'||k==='Space'){action('play');if(k==='Space'){keyHeld=true;accelerate()}}
-  }else if((mode==='help'||mode==='garage')&&(k==='Space'||k==='Enter'))action('close')
+  }else if(['help','garage','age','sidebar'].includes(mode)&&(k==='Space'||k==='Enter'))action('close')
   else if(mode==='pause'&&(k==='Space'||k==='Enter'))action('resume')
   else if(mode==='drillResult'&&(k==='Space'||k==='Enter'))action(k==='Enter'&&practice.complete?'mainRide':'retry')
   else if(mode==='result'&&(k==='Space'||k==='Enter'))action(k==='Enter'&&rating&&route<levels.length-1?'continue':'retry')
