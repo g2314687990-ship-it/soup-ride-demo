@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#70cef2">
-<title>汤别洒了！ · 阶梯冲关 0.7</title>
+<title>汤别洒了！ · 魔性狂飙 0.8</title>
 <link rel="icon" href="data:,">
 <style>
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -739,7 +739,7 @@
       ]
     },
     {
-      name: '柠檬坡道', length: 193, par: 35, passSoup: 65, twoStar: 80, limitTime: 42, spillScale: 1.06, passRate: '61%', customer: 'shiba', dish: '酸汤肥牛面',
+      name: '柠檬坡道', length: 193, par: 35, passSoup: 65, twoStar: 80, limitTime: 37, spillScale: 1.08, passRate: '58%', customer: 'shiba', dish: '酸汤肥牛面',
       features: [
         hump(19, '减速带', 5.5, 3.8, 0.50),
         descent,
@@ -750,7 +750,7 @@
       ]
     },
     {
-      name: '灯塔快线', length: 228, par: 42, passSoup: 75, twoStar: 85, limitTime: 46, spillScale: 1.14, passRate: '34%', customer: 'dog', dish: '招牌牛肉面',
+      name: '灯塔快线', length: 228, par: 42, passSoup: 75, twoStar: 85, limitTime: 43, spillScale: 1.16, passRate: '28%', customer: 'dog', dish: '招牌牛肉面',
       features: [
         hump(19, '小陡坡', 5.5, 7, 0.99),
         bridge,
@@ -763,7 +763,7 @@
       ]
     },
     {
-      name: '浪花栈道', length: 246, par: 44, passSoup: 80, twoStar: 88, limitTime: 48, spillScale: 1.20, passRate: '18%', customer: 'otter', dish: '海鲜拉面',
+      name: '浪花栈道', length: 246, par: 44, passSoup: 80, twoStar: 88, limitTime: 44, spillScale: 1.24, passRate: '14%', customer: 'otter', dish: '海鲜拉面',
       features: [
         wetZone(19, '湿滑浪区', 5.4, [3.2, 0.86], [3.2, 0]),
         makeSpring(43),
@@ -775,7 +775,7 @@
       ]
     },
     {
-      name: '星空夜市', length: 265, par: 46, passSoup: 85, twoStar: 88, limitTime: 50, spillScale: 1.26, passRate: '6.8%', customer: 'hamster', dish: '夜宵豚骨面',
+      name: '星空夜市', length: 265, par: 46, passSoup: 85, twoStar: 88, limitTime: 46, spillScale: 1.32, passRate: '4.6%', customer: 'hamster', dish: '夜宵豚骨面',
       features: [
         windZone(19, '海风小坡', 5.5, 1.35, [3.5, 0.96], [3.5, 0]),
         makeDescent(44),
@@ -787,6 +787,130 @@
       ]
     }
   ];
+
+  // 0.8 新增：高峰模式特色订单卡与段位晋升表
+  const RUSH_ORDERS = [
+    { id: 'classic', name: '招牌牛肉面', tag: '稳送 50% 汤', passSoup: 50, timeBonus: 0, reward: 20, soupHeal: 25, bubbleGift: 0, hint: null },
+    { id: 'spicy', name: '爆辣加急单', tag: '限时紧·鱼干+35', passSoup: 55, timeBonus: -2.5, reward: 35, soupHeal: 25, bubbleGift: 0, hint: null },
+    { id: 'vip', name: 'VIP土豪打赏', tag: '留70%汤·赏50🐟', passSoup: 70, timeBonus: 1.5, reward: 50, soupHeal: 35, bubbleGift: 0, hint: null },
+    { id: 'typhoon', name: '台风抢送单', tag: '风浪多·赠稳汤盾', passSoup: 55, timeBonus: 0.5, reward: 40, soupHeal: 25, bubbleGift: 5, hint: 'wind' },
+    { id: 'sky', name: '跨海飞跃单', tag: '跳板多·满天鱼干', passSoup: 50, timeBonus: 1.5, reward: 35, soupHeal: 25, bubbleGift: 0, hint: 'jump' }
+  ];
+  const RUSH_RANKS = [
+    { orders: 0, title: '见习猫骑手', bonus: 0 },
+    { orders: 2, title: '青铜稳汤侠', bonus: 20 },
+    { orders: 4, title: '白银飞碗手', bonus: 35 },
+    { orders: 6, title: '黄金外卖王', bonus: 50 },
+    { orders: 9, title: '传奇海港车神', bonus: 80 },
+    { orders: 12, title: '终极神话单神', bonus: 120 }
+  ];
+  function getRushRank(orders) {
+    let cur = RUSH_RANKS[0], next = RUSH_RANKS[1] || null;
+    for (let i = 0; i < RUSH_RANKS.length; i++) {
+      if (orders >= RUSH_RANKS[i].orders) {
+        cur = RUSH_RANKS[i];
+        next = RUSH_RANKS[i + 1] || null;
+      }
+    }
+    return { cur, next };
+  }
+
+  function populateExtras(track, fromIdx = 0, allowBroth = false, allowCrabs = true) {
+    if (!track.pickups) track.pickups = [];
+    if (!track.hazards) track.hazards = [];
+    let bubbleSlot = 0;
+    for (let i = fromIdx; i < track.features.length; i++) {
+      const f = track.features[i];
+      const prev = i > 0 ? track.features[i - 1] : null;
+      // 1. 断桥/弹跳跳板空中抛物线鱼干弧线（5 颗连吃爽感）
+      if (f.gapStart != null) {
+        const baseY = f.springboard ? 1.08 : 0.927;
+        const arc = (f.jumpHeight || 1.6) * 4;
+        for (let k = 0; k < 5; k++) {
+          const p = 0.14 + k * 0.18;
+          const px = f.gapStart + (f.gapEnd - f.gapStart) * p;
+          const py = baseY + arc * p * (1 - p) + 0.55;
+          track.pickups.push({ x: px, y: py, kind: 'fish', value: 2 });
+        }
+      } else if (f.downStart != null) {
+        // 2. 长下坡滑行黄金鱼干串
+        for (let k = 0; k < 4; k++) {
+          const px = f.downStart + 2.8 + k * 4.4;
+          track.pickups.push({ x: px, y: height(track, px) + 0.65, kind: 'fish', value: 2 });
+        }
+      } else if (i % 2 === 1 && !f.slippery) {
+        // 普通坡顶上方放置 1 颗小鱼干
+        const midX = (f.x + f.end) * 0.5;
+        track.pickups.push({ x: midX, y: max(0, height(track, midX)) + 0.72, kind: 'fish', value: 2 });
+      }
+      // 3. 障碍间隙中的平直段：稳汤气泡 / 热汤滴 / 巡逻小螃蟹
+      if (prev) {
+        const gap = f.x - prev.end;
+        const mid = prev.end + gap * 0.5;
+        if (gap >= 17 && !f.gapStart) {
+          bubbleSlot++;
+          if (allowBroth && bubbleSlot % 3 === 2) {
+            track.pickups.push({ x: mid, y: 0.7, kind: 'broth', value: 8 });
+          } else if (bubbleSlot % 2 === 1) {
+            track.pickups.push({ x: mid, y: 0.72, kind: 'bubble', value: 4.5 });
+          } else {
+            for (let k = -1; k <= 1; k++) {
+              track.pickups.push({ x: mid + k * 2.4, y: 0.65, kind: 'fish', value: 2 });
+            }
+          }
+        }
+        if (allowCrabs && gap >= 15 && !f.gapStart && i >= 1 && i % 3 === 2) {
+          track.hazards.push({ x: prev.end + gap * 0.68, kind: 'crab' });
+        }
+      }
+    }
+  }
+  levels.forEach((lv, idx) => populateExtras(lv, 0, false, idx >= 1));
+
+  function createDaily(dateKey = '2026-12-30') {
+    let seed = 2166136261;
+    for (let i = 0; i < dateKey.length; i++) {
+      seed ^= dateKey.charCodeAt(i);
+      seed = Math.imul(seed, 16777619) >>> 0;
+    }
+    const rand = () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const features = [];
+    let cursor = 18;
+    // 每日地狱单固定 8 段高能组合地形（含跳板、断桥、湿滑、强风、长坡）
+    const template = [0, 1, 2, 3, 4, 5, 6, 7];
+    // 保留第 1 段稳健起手，打乱中间 6 段组合，保证每天新图且必可通关
+    for (let i = 6; i > 1; i--) {
+      const j = 1 + Math.floor(rand() * i);
+      const tmp = template[i]; template[i] = template[j]; template[j] = tmp;
+    }
+    for (let idx = 0; idx < template.length; idx++) {
+      const t = template[idx];
+      const x = cursor;
+      let f;
+      if (t === 0) f = wetZone(x, '湿滑海坡', 5.2, [3.2, 0.9], [3.2, 0]);
+      else if (t === 1) f = makeSpring(x);
+      else if (t === 2) f = windZone(x, '台风顺坡', 5.1, 1.65, [4.2, 1.12], [3.8, 0], [3.8, 0.92], [3.8, 0]);
+      else if (t === 3) f = makeBridge(x);
+      else if (t === 4) f = wetZone(x, '湿滑双减速', 4.7, [2.4, 0], [2.0, 0.50], [2.0, 0], [1.4, 0], [2.0, 0.50], [2.0, 0]);
+      else if (t === 5) f = makeDescent(x);
+      else if (t === 6) f = windZone(x, '强逆风拱桥', 5.4, -1.5, [5.8, 1.6], [3.2, 1.6], [5.2, 0]);
+      else f = feature(x, '魔鬼波浪', 4.9, [3.2, 0.96], [4.6, -0.78], [4.6, 0.92], [3.2, 0]);
+      features.push(f);
+      cursor = f.end + (f.gapStart ? 24 : 17 + Math.floor(rand() * 4));
+    }
+    const length = Math.max(268, Math.ceil(cursor + 12));
+    const track = {
+      name: '每日地狱单', daily: true, dateKey,
+      length, par: 46, passSoup: 82, twoStar: 88, limitTime: 49, spillScale: 1.30,
+      passRate: '1.9%', customer: 'shiba', dish: '地狱麻辣面',
+      features, pickups: [], hazards: []
+    };
+    populateExtras(track, 0, true, true);
+    return track;
+  }
 
   function resolveTrack(iOrTrack) {
     return typeof iOrTrack === 'number' ? levels[iOrTrack] : iOrTrack;
@@ -804,18 +928,25 @@
     return 0;
   }
 
+  function rollOrderCard(track) {
+    if (track.orders === 0) return RUSH_ORDERS[0];
+    const idx = 1 + ((track._seed ^ (track.orders * 7)) >>> 0) % (RUSH_ORDERS.length - 1);
+    return RUSH_ORDERS[idx];
+  }
+
   function createEndless(seed = 1) {
     const track = {
-      name: '外卖高峰', endless: true, length: 1e9, par: 999,
+      name: '外卖高峰', endless: true, length: 1e9, par: 999, spillScale: 1.0,
       customer: 'dog', dish: '加急牛肉面',
-      orders: 0, orderSpan: 150, nextOrderAt: 150,
-      features: [], cursor: 20, _seed: (seed * 9301 + 49297) >>> 0, _idx: 0
+      orders: 0, orderSpan: 150, nextOrderAt: 150, orderCard: RUSH_ORDERS[0],
+      features: [], pickups: [], hazards: [], cursor: 20, _seed: (seed * 9301 + 49297) >>> 0, _idx: 0
     };
     extendEndless(track, 360);
     return track;
   }
 
   function extendEndless(track, aheadX) {
+    const startLen = track.features.length;
     const rand = () => {
       track._seed = (Math.imul(1664525, track._seed) + 1013904223) >>> 0;
       return track._seed / 4294967296;
@@ -827,20 +958,24 @@
         track.cursor = track.nextOrderAt + 16;
         continue;
       }
-      const tier = min(4, track.orders);
-      const tight = tier * 0.1;
+      // 取消 4 单封顶：最多 10 级持续升压，每单按订单卡偏好生成不同地形节奏
+      const tier = min(10, track.orders);
+      const tight = min(0.75, tier * 0.08);
+      track.spillScale = 1 + min(0.45, track.orders * 0.05);
       const x = track.cursor;
       const prev = track.features[track.features.length - 1];
       const longRunway = prev && x - prev.end > 28;
-      // 刚过长直道或开局前两段不放断桥，避免起跳速度过高导致落地刹不住。
-      const pool = track._idx === 0 ? [0, 1] : longRunway ? [0, 1, 2, 3, 4, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      const hint = track.orderCard?.hint;
+      let pool = track._idx === 0 ? [0, 1] : longRunway ? [0, 1, 2, 3, 4, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      if (track._idx > 0 && hint === 'wind') pool = [2, 3, 4, 3, 2, 8];
+      else if (track._idx > 0 && hint === 'jump' && !longRunway) pool = [5, 6, 5, 7, 1, 8];
       const pick = pool[Math.floor(rand() * pool.length)];
       let f;
-      if (pick === 0) f = hump(x, '缓坡', 6 - tight, 9, 1.05);
+      if (pick === 0) f = hump(x, '缓坡', 6 - tight, 9, 1.05 + tier * 0.02);
       else if (pick === 1) f = hump(x, '减速带', 5.2 - tight, 3.8, 0.48);
       else if (pick === 2) f = wetZone(x, '湿滑浪区', 5.0 - tight, [3, 0], [3, 0.62], [3, 0], [3, 0.56], [3, 0]);
-      else if (pick === 3) f = windZone(x, '顺风小坡', 5.4 - tight, 1.4, [4, 1.0], [4, 0]);
-      else if (pick === 4) f = windZone(x, '逆风拱桥', 5.6 - tight, -1.25, [5.5, 1.45], [3, 1.45], [5.5, 0]);
+      else if (pick === 3) f = windZone(x, '顺风小坡', 5.4 - tight, 1.4 + tier * 0.04, [4, 1.0], [4, 0]);
+      else if (pick === 4) f = windZone(x, '逆风拱桥', 5.6 - tight, -(1.25 + tier * 0.04), [5.5, 1.45], [3, 1.45], [5.5, 0]);
       else if (pick === 5) f = makeSpring(x);
       else if (pick === 6) f = makeBridge(x);
       else if (pick === 7) f = makeDescent(x);
@@ -852,8 +987,9 @@
       }
       track.features.push(f);
       track._idx++;
-      track.cursor = f.end + (f.gapStart ? 28 : 18 + Math.floor(rand() * 6));
+      track.cursor = f.end + (f.gapStart ? 26 : max(14, 18 - Math.floor(tier * 0.4)) + Math.floor(rand() * 5));
     }
+    if (track.features.length > startLen) populateExtras(track, startLen, true, true);
     return track;
   }
 
@@ -863,6 +999,8 @@
       soup: 100, done: false, crash: null, bump: 0, spillSide: -1,
       pop: null, catches: 0, perfectCatches: 0, bounces: 0, jump: null,
       shield: false, shieldSaves: 0, shieldTriggered: 0, perks: null,
+      bubbleT: 0, picked: {}, hitHazards: {}, pickupFish: 0, pickupCount: 0, bubbleCount: 0, brothCount: 0,
+      crabHits: 0, crabDodges: 0, practice: false,
       _wave: 0, _vertical: 0, _shock: 0
     };
   }
@@ -882,7 +1020,7 @@
   }
 
   function spill(s, amount) {
-    const k = (s.shield ? 0.48 : 1) * (s.perks?.spillMul ?? 1);
+    const k = (s.shield ? 0.48 : 1) * (s.bubbleT > 0 ? 0.5 : 1) * (s.perks?.spillMul ?? 1);
     s.soup = max(0, s.soup - amount * k);
     s.spillSide = s.tilt > 0 ? 1 : -1;
     if (!s.soup) s.done = true;
@@ -956,6 +1094,7 @@
     const track = s.track || levels[s.i];
     if (track.endless && s.x + 180 > track.cursor) extendEndless(track, s.x + 360);
     s.t += dt;
+    if (s.bubbleT > 0) s.bubbleT = max(0, s.bubbleT - dt);
     const prevX = s.x, prevV = s.v;
     const active = track.features.find(f => s.x >= f.x - 1 && s.x <= f.end + 1);
     const hasGap = active?.gapStart != null;
@@ -1065,11 +1204,39 @@
     const room = 0.53 + 0.002 * (100 - s.soup);
     const over = abs(s.tilt) + s._shock - room;
     if (over > 0 && !s.pop && !hasGap) spill(s, over * 42 * (track.spillScale || 1) * dt);
+
+    // 路途收集物（闪亮鱼干、稳汤气泡、热汤滴）与海滨小螃蟹互动（特技练习不生效）
+    if (!s.practice && track.pickups) {
+      for (let i = 0; i < track.pickups.length; i++) {
+        if (s.picked[i]) continue;
+        const p = track.pickups[i];
+        if (p.x < s.x - 1.5) continue;
+        if (p.x > s.x + 1.5) break;
+        if (abs(p.y - (s.y + 0.65)) <= 1.35) {
+          s.picked[i] = 1;
+          if (p.kind === 'fish') { s.pickupFish += p.value; s.pickupCount++; }
+          else if (p.kind === 'bubble') { s.bubbleT = max(s.bubbleT, p.value || 4.5); s.bubbleCount++; }
+          else if (p.kind === 'broth') { s.soup = min(100, s.soup + (p.value || 8)); s.brothCount++; }
+        }
+      }
+    }
+    if (!s.practice && !s.jump && track.hazards) {
+      for (let i = 0; i < track.hazards.length; i++) {
+        if (s.hitHazards[i]) continue;
+        const h = track.hazards[i];
+        if (prevX < h.x && s.x >= h.x) {
+          s.hitHazards[i] = 1;
+          if (s.v > 10.2) { spill(s, 1.8); s.crabHits++; }
+          else { s.crabDodges++; }
+        }
+      }
+    }
+
     s.done = !s.soup || s.x >= track.length;
     return s;
   }
 
-  root.SoupSim = { levels, brakeAt, height, create, createEndless, extendEndless, step };
+  root.SoupSim = { levels, RUSH_ORDERS, RUSH_RANKS, getRushRank, rollOrderCard, brakeAt, height, create, createDaily, createEndless, extendEndless, step };
 })(globalThis);
 
 ;
@@ -2957,17 +3124,19 @@ const W=420, ink='#462b2a', tea='#75402a', cream='#fffae3', sun='#ffca2b', red='
 const {sin,cos,min,max,abs,round,floor,ceil}=Math, clamp=(a,lo,hi)=>max(lo,min(hi,a));
 const font='"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
 let H=850,top=0,bot=0,dpr=2,landscape=false,backKey='',scale=1,offX=0,hidden=false;
-const levels=SoupSim.levels, TOTAL_ROUTES=levels.length+1, P=32, X=145;
+const levels=SoupSim.levels, TOTAL_ROUTES=levels.length+2, P=32, X=145;
 let mode='menu',route=0,s=SoupSim.create(),pressed=false,keyHeld=false,pointer=null,hot=null,hits=[];
 let t=0,acc=0,last=0,shown=0,cam=0,camX=X,shake=0,flinch=0,lastDrop=-5,spilled=0,burst=0;
-let hitstop=0,squash=0,leaves=[],rings=[],crashes=0,maxFlyDist=0,lastFishGain=0,toast=null;
+let hitstop=0,squash=0,leaves=[],rings=[],pops=[],crashes=0,maxFlyDist=0,lastFishGain=0,toast=null;
 let revivedThisRun=false,doubledThisRun=false,rescuedFinish=false,failReason='',trialSkins={},trialUsed=false;
+let orderTimer=0,fishCombo=0,lastFishTime=-5;
 let garageTab='shop',garageCat='helmet';
 let rating=0,record=false,drops=[],dust=[],cleared=-1,lastSign=-1,prevState='ready';
 let practice=null,delivery=null,notice=null,cheer=0,wet=null;
-const isEndless=()=>!practice&&route===levels.length;
+const isDaily=()=>!practice&&route===levels.length;
+const isEndless=()=>!practice&&route===levels.length+1;
 const activeTrack=()=>s.track||levels[min(route,levels.length-1)];
-const harborTheme=()=>s.track?(s.track.orders%levels.length):route===levels.length?4:min(route,levels.length-1);
+const harborTheme=()=>s.track?(s.track.daily?2:s.track.orders%levels.length):isDaily()?2:isEndless()?4:min(route,levels.length-1);
 function haptic(kind='light'){
  if(Plat)Plat.vibrate(kind);
 }
@@ -3004,7 +3173,7 @@ const BADGES=[
  {id:'seafood',name:'现捞海鲜面',desc:'从断桥或栈道落水'},
  {id:'rush3',name:'外卖单王',desc:'外卖高峰连送3单'}
 ];
-let meta={fish:0,owned:{helmet:['classic'],scooter:['mint'],bowl:['china']},equipped:{helmet:'classic',scooter:'mint',bowl:'china'},trialCounts:{helmet:{},scooter:{},bowl:{}},badges:{},bestRush:{orders:0,dist:0},adDay:'',adFishCount:0,tries:Array(levels.length).fill(0)};
+let meta={fish:0,owned:{helmet:['classic'],scooter:['mint'],bowl:['china']},equipped:{helmet:'classic',scooter:'mint',bowl:'china'},trialCounts:{helmet:{},scooter:{},bowl:{}},badges:{},bestRush:{orders:0,dist:0},adDay:'',adFishCount:0,tries:Array(levels.length).fill(0),dailyDoneDate:'',dailyTriesDate:'',dailyTries:0};
 try{
  let m=JSON.parse(Plat?Plat.readStore('soupride-meta-v5'):localStorage.getItem('soupride-meta-v5'));
  if(m&&typeof m==='object'){
@@ -3017,10 +3186,22 @@ try{
   if(typeof m.adDay==='string')meta.adDay=m.adDay;
   meta.adFishCount=Number(m.adFishCount)||0;
   if(Array.isArray(m.tries))for(let i=0;i<min(m.tries.length,levels.length);i++)meta.tries[i]=Number(m.tries[i])||0;
+  if(typeof m.dailyDoneDate==='string')meta.dailyDoneDate=m.dailyDoneDate;
+  if(typeof m.dailyTriesDate==='string')meta.dailyTriesDate=m.dailyTriesDate;
+  meta.dailyTries=Number(m.dailyTries)||0;
  }
 }catch{}
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 function adFishLeft(){return meta.adDay===todayKey()?max(0,5-(meta.adFishCount||0)):5}
+function affordableUpgrade(){
+ for(const cat of ['scooter','bowl','helmet']){
+  const owned=meta.owned[cat]||[];
+  for(const it of SHOP[cat]){
+   if(it.price>0&&!owned.includes(it.id)&&meta.fish>=it.price)return {cat,item:it};
+  }
+ }
+ return null;
+}
 function activeSkins(){return Object.assign({},meta.equipped,trialSkins)}
 function getTrialCount(cat,id){return Number(meta.trialCounts?.[cat]?.[id])||0}
 function computePerks(){
@@ -3053,7 +3234,7 @@ function applySkins(){Art.setSkins(activeSkins())}
 function syncBanner(){if(Ad)Ad.setBanner(mode==='menu')}
 function isUnlocked(idx){
  if(idx===0)return true;
- if(idx===levels.length)return Boolean(best[0]&&best[0].rating>0);
+ if(idx>=levels.length)return Boolean(best[0]&&best[0].rating>0);
  return Boolean((best[idx-1]&&best[idx-1].rating>0)||(best[idx]&&best[idx].rating>0));
 }
 function frontierRoute(){
@@ -3340,11 +3521,12 @@ function roadSolid(base,travel,menu,anchor=X){
   if(tr.endless){
    const gate=anchor+tr.nextOrderAt*P-travel;
    if(gate>-60&&gate<510){
+    const card=tr.orderCard||SoupSim.RUSH_ORDERS[0];
     group(gate,base-13,.9,0,()=>{
-     rect(24,-192,8,188,3,'#fffcda',ink,2.4);o(28,-194,7,sun,ink,2.2)
-     path('M-84 -184 H34 V-142 H-84 L-72 -163Z','#18a99e',ink,3)
-     text('第'+(tr.orders+1)+'单',-24,-164,19,white)
-     text('+25%补汤',-24,-126,13,'#fff6b4',900,'center',ink,3)
+     rect(24,-196,8,192,3,'#fffcda',ink,2.4);o(28,-198,7,sun,ink,2.2)
+     path('M-92 -188 H34 V-144 H-92 L-80 -166Z',card.id==='vip'?'#e68a19':card.id==='spicy'?'#e24932':'#18a99e',ink,3)
+     text(card.name,-28,-167,16,white,950)
+     text('留'+card.passSoup+'%汤 · +'+card.reward+'🐟',-28,-126,12.5,'#fff6b4',900,'center',ink,3)
     })
    }
   }else{
@@ -3436,7 +3618,8 @@ function badgeScore(x,y,level){
  for(let m=0;m<3;m++)hexStar(x-24+24*m,y,10,m<b.rating?'#ffd137':'#76919a','#3c4141')
 }
 function menu(){
- const screen=H-top-bot,foot=H-bot,ground=top+screen*.681,endless=isEndless(),lookup=endless?{name:'外卖高峰'}:levels[route];
+ const screen=H-top-bot,foot=H-bot,ground=top+screen*.681,daily=isDaily(),endless=isEndless();
+ const lookup=daily?{name:'每日地狱单'}:endless?{name:'外卖高峰'}:levels[route];
  paintHarbor(c,W,H,ground-146,360+sin(t*.11)*15,t,harborTheme());
  road(ground,0,true);
  const k=min(1.13,(screen*.316)/277);
@@ -3452,14 +3635,24 @@ function menu(){
  text('特技练习',211,headerY+dip-1,16,ink);
  icon('next',259,headerY+dip,.65);hit('practice',210,headerY,142,49)
  disk('sound',383,headerY,Sound.prefs()?'sound':'mute',20)
- // 车库与图鉴入口 + 小鱼干余额
- const gd=hot==='garage'?2:0,gy2=headerY+36;
+ // 车库与图鉴入口 + 小鱼干余额 + 够钱买新车时的跳动红点强提醒
+ const gd=hot==='garage'?2:0,gy2=headerY+36,up=affordableUpgrade();
  rect(16,gy2-11,98,26,13,'#c98d48',ink,2.1);
  rect(16,gy2-13+gd,98,26,13,'#fff8df',ink,2.1);
  text('🐟 '+meta.fish,65,gy2+gd,13.5,tea,900);hit('garage',65,gy2,106,34)
  rect(306,gy2-11,98,26,13,'#c98d48',ink,2.1);
- rect(306,gy2-13+gd,98,26,13,'#fff8df',ink,2.1);
- text('车库·图鉴',355,gy2+gd,13.5,ink,900);hit('garage',355,gy2,106,34)
+ rect(306,gy2-13+gd,98,26,13,up?'#fff1b8':'#fff8df',ink,2.1);
+ text('车库·图鉴',355,gy2+gd,13.5,ink,900);hit(up?'goto-upgrade':'garage',355,gy2,106,34)
+ if(up){
+  const pulse=1+.12*sin(t*7);
+  o(400,gy2-11+gd,7.5*pulse,'#f03e2f',white,2);
+  text('!',400,gy2-10.5+gd,10.5,white,950);
+  // 贴在按钮正下方的柔和气泡（不压标题）
+  const bob=sin(t*4.5)*2;
+  rect(274,gy2+18+bob,132,20,10,'#ff6044',ink,1.8);
+  text('✨ 可换'+up.item.name,340,gy2+28+bob,10.5,white,950,'center',null,0,124);
+  hit('goto-upgrade',340,gy2+28+bob,136,26);
+ }
  // 自适应标题位置与缩放，保证小屏（320x568 / SE）不与顶部按钮重叠
  const tk=min(1,screen/820);
  const mark=max(gy2+76*tk+12,top+screen*.222);
@@ -3469,15 +3662,22 @@ function menu(){
  disk('prev',85,row,'back',18.5);disk('next',335,row,'next',18.5);
  const unlocked=isUnlocked(route);
  if(!unlocked){
-  const lockName=endless?'∞ 外卖高峰':('0'+(route+1)+' '+lookup.name);
-  const reqName=endless?levels[0].name:levels[route-1].name;
+  const lockName=daily?'🔥 每日地狱单':endless?'∞ 外卖高峰':('0'+(route+1)+' '+lookup.name);
+  const reqName=daily||endless?levels[0].name:levels[route-1].name;
   text('🔒 '+lockName,210,row-10,20,'#dfe9ec',900,'center','#21485c',3)
   text('通关「'+reqName+'」解锁',210,row+15,14,'#ffe8a6',850,'center','#21485c',2.5)
   pill('play','先闯第'+(frontierRoute()+1)+'关',210,ctaY,260,clamp((foot-ctaY)*.64,55,68),'teal','go',24)
+ }else if(daily){
+  const doneToday=meta.dailyDoneDate===todayKey();
+  text('🔥 每日地狱单',210,row-10,22,'#ffdf58',950,'center','#6e1b10',3.4)
+  const dTxt=doneToday?'今日已通关 ✓ · 明日换新图':'今日通过率 1.9% · 首通赏 120🐟';
+  text(dTxt,210,row+15,13.5,doneToday?'#a6ffe5':'#fff4b8',900,'center','#21485c',2.5)
+  pill('play',doneToday?'再战地狱单':'挑战地狱单',210,ctaY,260,clamp((foot-ctaY)*.64,55,68),'gold','go',26)
  }else if(endless){
+  const rk=SoupSim.getRushRank(meta.bestRush.orders).cur;
   text('∞   外卖高峰',210,row-10,22,'#ffe966',950,'center','#21485c',3.2)
-  const rushTxt=meta.bestRush.orders>0?('最高 '+meta.bestRush.orders+' 单 · '+meta.bestRush.dist+' 米'):'无尽连单 · 每单补汤';
-  text(rushTxt,210,row+15,14,'#fffde8',850,'center','#21485c',2.5)
+  const rushTxt=meta.bestRush.orders>0?(rk.title+' · 最高 '+meta.bestRush.orders+' 单'):'限时抢单 · 段位晋级 · 随机奇葩单';
+  text(rushTxt,210,row+15,13.5,'#fffde8',850,'center','#21485c',2.5)
   pill('play','开始高峰',210,ctaY,260,clamp((foot-ctaY)*.64,55,68),'gold','go',27)
  }else{
   let b=best[route];
@@ -3515,9 +3715,10 @@ function guidance(){
  const data=(button,color,hint,label='',symbol='')=>({button,color,hint,label,symbol,sig})
  const green='#087e73',blue='#117ba4',alert='#de4128';
  if(mode==='ready'||mode==='pause'&&prevState==='ready'){
-  const label=practice?drills[route]:isEndless()?'外卖高峰开始！':['牛肉面出发喽！','柠檬坡道','灯塔快线','浪花栈道','星空夜市'][route]
+  const label=practice?drills[route]:isDaily()?'🔥 今日地狱单！':isEndless()?'外卖高峰开始！':['牛肉面出发喽！','柠檬坡道','灯塔快线','浪花栈道','星空夜市'][route]
   const hint=practice?['按到碗弹起，立刻松手','坡顶松手，让车自己滑下去','按住冲刺，飞过去！'][route]:
-   isEndless()?'连续送达补汤，挑战最高连单':
+   isDaily()?'留住 82% 余汤且 49 秒内送达，首通赏 120🐟':
+   isEndless()?'每单独立倒计时，连送冲刺海港单王段位！':
    [landscape?'按住空格或鼠标起步':'按住屏幕任意位置起步','下坡会自己提速，记得松手','遇到断桥要加速飞跃','湿滑路面提前松手，跳板加速起飞','顺风易超速，逆风多给油'][route]
   return data('按住加速',green,hint,label,'ready')
  }
@@ -3603,14 +3804,15 @@ function signPanel(y,ui){
 }
 function hud(){
  let lv=activeTrack(),pct=clamp(s.soup,0,100),jolt=flinch>0?sin(t*58)*2:0;
- const passSoup=practice||lv.endless?50:(lv.passSoup||50);
+ const card=lv.endless?(lv.orderCard||SoupSim.RUSH_ORDERS[0]):null;
+ const passSoup=practice?50:lv.endless?(card.passSoup||50):(lv.passSoup||50);
  const lim=practice||lv.endless?0:(lv.limitTime||0);
  let y=top+17;
  // 汤量 + 及格余汤刻度线
  rect(15+jolt,y+4,207,62,21,'#734c30',ink,2.7)
  rect(15+jolt,y,207,62,21,flinch>0?'#ffdbbc':cream,ink,2.7)
  Art.tinyBowl(c,49+jolt,y+24,.43,pct,s.tilt,t)
- text(s.shield?'防洒盖✓':'汤量',81+jolt,y+18,s.shield?14:16,s.shield?sea:ink,900,'left')
+ text(s.bubbleT>0?'稳汤盾 '+s.bubbleT.toFixed(1)+'s':s.shield?'防洒盖✓':'汤量',81+jolt,y+18,s.bubbleT>0||s.shield?13.5:16,s.bubbleT>0||s.shield?sea:ink,900,'left')
  number(floor(pct+.00001)+'%',206+jolt,y+19,24,flinch>0||pct<passSoup?red:ink,'right')
  rect(80+jolt,y+36,126,14,7,'#ceb38f',ink,2)
  if(pct>0){let w=122*pct/100;
@@ -3619,13 +3821,14 @@ function hud(){
  // 及格线红白标记
  const markX=82+jolt+122*passSoup/100;
  line(markX,y+35,markX,y+51,red,2.2);
- // 时间与限时提醒
+ // 时间与限时提醒（无尽高峰显示本单倒计时，普通关显示送餐用时）
  rect(232,y+4,114,62,20,'#794a38',ink,2.7);rect(232,y,114,62,20,cream,ink,2.7)
  icon('time',248,y+21,.76)
- const timeSize=s.t>=100?18:22;
- const timeWarn=lim>0?s.t>lim-8:s.t>lv.par;
- number(s.t.toFixed(1)+'s',339,y+22,timeSize,!lv.endless&&(lim?s.t>lim:s.t>lv.par)?red:ink,'right')
- text(practice?'自由练习':lv.endless?('第 '+(lv.orders+1)+' 单'):lim?(s.t>lim?'超时退单':'限时 '+lim+' 秒'):s.t>lv.par?'超时也能送':'目标 '+lv.par+' 秒',289,y+45,14,!lv.endless&&timeWarn?red:lv.endless?sea:tea,800)
+ const dispT=lv.endless?max(0,orderTimer):s.t;
+ const timeSize=dispT>=100?18:22;
+ const timeWarn=lv.endless?orderTimer<=6.5:lim>0?s.t>lim-7:s.t>lv.par;
+ number(dispT.toFixed(1)+'s',339,y+22,timeSize,lv.endless?(orderTimer<=6.5?red:sea):(lim?s.t>lim:s.t>lv.par)?red:ink,'right')
+ text(practice?'自由练习':lv.endless?card.name:lim?(s.t>lim?'超时退单':'限时 '+lim+' 秒'):s.t>lv.par?'超时也能送':'目标 '+lv.par+' 秒',289,y+45,lv.endless?12.5:14,timeWarn?red:lv.endless?sea:tea,850,'center',null,0,104)
  disk('pause',383,y+29,'pause',21.5)
  let bar=y+94;
  rect(23,bar-5,367,10,5,'#5198b8',white,3)
@@ -3639,8 +3842,11 @@ function hud(){
   o(ax,bar,3.6,s.x>f.end?'#e19419':white)
  }
  icon('flag',391,bar,1.03);Art.iconCat(c,x+4,bar+2,.205,'smile',t)
- text(practice?drills[route]:lv.endless?('外卖高峰 · 已送 '+lv.orders+' 单'):lv.name,19,bar+28,16,ink,900,'left',cream,3.4)
- text('还剩 '+max(0,ceil(goal-s.x))+' 米',400,bar+28,16,ink,900,'right',cream,3.4)
+ const rk=lv.endless?SoupSim.getRushRank(lv.orders):null;
+ const leftLabel=practice?drills[route]:lv.endless?(rk.cur.title+' · 第'+(lv.orders+1)+'单'):lv.daily?'🔥 每日地狱单':lv.name;
+ const rightLabel=lv.endless?(card.tag+' · '+max(0,ceil(goal-s.x))+'m'):('还剩 '+max(0,ceil(goal-s.x))+' 米');
+ text(leftLabel,19,bar+28,lv.endless?14.5:16,ink,900,'left',cream,3.4)
+ text(rightLabel,400,bar+28,lv.endless?13.5:16,lv.endless?sea:ink,900,'right',cream,3.4)
 }
 function dashboard(y,ui){
  const rollingBack=s.v<-.25,speed=round(abs(s.v)*3.6),sig=ui.sig;
@@ -4034,6 +4240,45 @@ function renderRun(){
  const sy=(sin(t*51)*shake)*1.5;
  c.translate(0,sy)
  road(gy,world,false,camX);
+ // 0.8 路途收集物（空中鱼干弧线、稳汤气泡、热汤滴）与海滨小螃蟹
+ const trNow=activeTrack();
+ if(!practice&&trNow.pickups){
+  for(let i=0;i<trNow.pickups.length;i++){
+   if(s.picked[i])continue;
+   const pk=trNow.pickups[i],px=camX+pk.x*P-world;
+   if(px<-24||px>W+24)continue;
+   const py=gy-pk.y*P+sin(t*5.5+i)*.16*P;
+   if(pk.kind==='fish'){
+    o(px,py,11.5,'#fff4a3','#d9841c',2);
+    path('M'+(px-6)+' '+py+' Q'+(px+1)+' '+(py-6)+' '+(px+6)+' '+py+' Q'+(px+1)+' '+(py+6)+' '+(px-6)+' '+py+' M'+(px-5)+' '+py+' L'+(px-9)+' '+(py-4)+' L'+(px-9)+' '+(py+4)+'Z','#3ab7f0',ink,1.4);
+    o(px+2.5,py-1,1.3,ink);
+   }else if(pk.kind==='bubble'){
+    o(px,py,15,'#8cf7ff66','#1cb8cc',2.4);
+    o(px-4,py-5,3.5,'#ffffffcc');
+    text('盾',px,py+1,11,'#0d6c7a',950);
+   }else if(pk.kind==='broth'){
+    path('M'+px+' '+(py-14)+' C'+(px+10)+' '+(py-2)+' '+(px+11)+' '+(py+9)+' '+px+' '+(py+11)+' C'+(px-11)+' '+(py+9)+' '+(px-10)+' '+(py-2)+' '+px+' '+(py-14)+'Z','#ff9a24',ink,2);
+    o(px-3,py+1,2.6,'#fff8a8');
+   }
+  }
+ }
+ if(!practice&&trNow.hazards){
+  for(let i=0;i<trNow.hazards.length;i++){
+   const hz=trNow.hazards[i],hx=camX+hz.x*P-world;
+   if(hx<-30||hx>W+30)continue;
+   const hy=gy-SoupSim.height(trNow,hz.x)*P-7;
+   const scuttle=s.hitHazards[i]?0:sin(t*6+i)*5;
+   group(hx+scuttle,hy-(s.hitHazards[i]?16:0),1,s.hitHazards[i]?.6:0,()=>{
+    // 萌系海滨小螃蟹
+    o(0,0,12,'#ff6044',ink,2,8);
+    o(-11,-8,4.2,'#ff7a5c',ink,1.6);o(11,-8,4.2,'#ff7a5c',ink,1.6);
+    line(-4,-7,-5,-12,ink,1.8);line(4,-7,5,-12,ink,1.8);
+    o(-5,-12,2.2,white,ink,1.2);o(5,-12,2.2,white,ink,1.2);
+    o(-5,-12,1,ink);o(5,-12,1,ink);
+    line(-10,4,-14,8,ink,1.6);line(10,4,14,8,ink,1.6);
+   });
+  }
+ }
  speedLines(s.v,rideY);
  // 海风阵风区实时风丝
  const curWind=activeTrack().features.find(f=>f.wind&&s.x>=f.x-3&&s.x<=f.end+2);
@@ -4065,11 +4310,11 @@ function renderRun(){
  const shift=sin(t*13)*min(.63,s.v*.15)-sin(t*34)*s.bump*2;
  const face=s.pop||s.v<-.25?'panic':s.jump?'smile':cheer>0?'relief':upset?'shock':ui.sig?.warning&&s.v>9?'panic':s.v>7.45?'speed':''
  Art.scooter(c,camX,rideY,k,{t,angle:s.angle,bob:shift,tilt:s.tilt,amount:s.soup,spin:world/(32*k),speed:s.v,face,noBowl:!!s.pop,squash})
- if(s.shield&&!s.pop){
+ if((s.shield||s.bubbleT>0)&&!s.pop){
   const ax=-116*k,ay=(-142+shift)*k;
   const sx=camX+ax*cos(s.angle)+ay*sin(s.angle),sy2=rideY-ax*sin(s.angle)+ay*cos(s.angle);
-  c.save();c.globalAlpha=.5+.18*sin(t*7);
-  o(sx,sy2,30,'#8ef5ff38','#5de8f7',2.4,24);
+  c.save();c.globalAlpha=.52+.18*sin(t*7);
+  o(sx,sy2,30,'#8ef5ff38',s.bubbleT>0?'#39f0e2':'#5de8f7',2.6,24);
   if(s.shieldSaves>0)Art.star(c,sx+19,sy2-16,6,'#fff89e',ink);
   c.restore()
  }
@@ -4078,6 +4323,12 @@ function renderRun(){
   const u=clamp(rg.a/.42,0,1);
   c.save();c.globalAlpha=(1-u)*.9;
   o(rg.x,rg.y,16+u*56,null,rg.color,5*(1-u*.65));
+  c.restore()
+ }
+ for(let pp of pops){
+  const u=clamp(pp.a/.85,0,1);
+  c.save();c.globalAlpha=1-u*u;
+  text(pp.text,pp.x,pp.y-u*38,pp.size||16,pp.col||'#ffdf48',950,'center',ink,3.5);
   c.restore()
  }
  if(cheer>0)for(let j=0;j<4;j++){
@@ -4252,17 +4503,24 @@ function overlay(){
  rect(36,y,348,h,31,cream,ink,4);
  rect(45,y+9,330,h-18,24,null,'#f1d098',2)
  if(result&&tr.endless){
+  const rk=SoupSim.getRushRank(tr.orders);
   Art.iconCat(c,210,y-3,.62,tr.orders>0?'smile':'shock',t)
-  text('外卖高峰结算',210,y+64,30,ink,950)
-  text(tr.orders>=3?'“海港外卖单王非你莫属！”':tr.orders>0?'“汤撒光啦，这波连单真刺激！”':'“差一点就能送出第一单！”',210,y+108,16,tea,850)
-  rect(63,y+142,294,104,17,'#ffe8af')
-  line(210,y+156,210,y+230,'#d9aa6e',1.6)
-  text('连续送达',137,y+168,15,tea,800);text('累计里程',284,y+168,15,tea,800)
-  number(tr.orders+' 单',137,y+208,32,sea);number(floor(s.x)+'m',284,y+208,32,sea)
-  text('最高纪录  '+meta.bestRush.orders+' 单  ·  '+meta.bestRush.dist+' 米',210,y+276,16,sea,900)
-  text('本局收获  +'+lastFishGain+' 🐟   (现有 '+meta.fish+' 🐟)',210,y+312,16,tea,900)
-  pill('retry','再来一轮',210,y+383,246,54,'gold','again',23)
-  text('返回路线选择',210,y+448,17,tea);hit('home',210,y+448,190,48)
+  text(failReason==='timeout'?'超时退单！':'外卖高峰结算',210,y+64,29,failReason==='timeout'?red:ink,950)
+  text(rk.cur.title+(rk.next?' · 距「'+rk.next.title+'」还差 '+(rk.next.orders-tr.orders)+' 单':' · 已达最高神话段位！'),210,y+106,14.5,sea,900)
+  rect(63,y+136,294,104,17,'#ffe8af')
+  line(210,y+150,210,y+224,'#d9aa6e',1.6)
+  text('连续送达',137,y+162,15,tea,800);text('累计里程',284,y+162,15,tea,800)
+  number(tr.orders+' 单',137,y+202,32,sea);number(floor(s.x)+'m',284,y+202,32,sea)
+  text('最高纪录  '+meta.bestRush.orders+' 单  ·  '+meta.bestRush.dist+' 米',210,y+268,15.5,sea,900)
+  text('本局收获  +'+lastFishGain+' 🐟   (现有 '+meta.fish+' 🐟)',210,y+302,15.5,tea,900)
+  const upR=affordableUpgrade();
+  if(upR){
+   rect(76,y+322,268,26,13,'#ff6044',ink,1.8);
+   text('✨ 鱼干够啦！去车库换「'+upR.item.name+'」→',210,y+335,12.5,white,950);
+   hit('goto-upgrade',210,y+335,274,30);
+  }
+  pill('retry','再来一轮',210,y+387,246,52,'gold','again',23)
+  text('返回路线选择',210,y+450,17,tea);hit('home',210,y+450,190,48)
   if(!practice&&!doubledThisRun&&lastFishGain>=15&&Ad&&Ad.canReward()){
    pill('ad-double','▶ 看视频双倍小鱼干 (+'+lastFishGain+'🐟)',210,min(H-bot-28,y+h+34),296,44,'teal','',16)
   }
@@ -4281,27 +4539,33 @@ function overlay(){
   }
   const passSoup=tr.passSoup||50,lim=tr.limitTime||0;
   let reply=failReason==='timeout'?'面都坨了，下次快点骑！':s.soup>=99.98?'一滴没洒！你是怎么骑的？':s.soup>=90?'面还烫嘴呢，给你好评！':s.soup>=passSoup?'好香！这单算你过关！':s.soup>=25?'汤撒太多了，差一点点！':s.soup>0?'就剩两根葱了？':'你给我送了个碗？'
-  let headline=rating===3?'完美送达！':!ok?(failReason==='timeout'?'超时退单啦！':'余汤不够 '+passSoup+'%！'):s.t>tr.par?'晚到了一会儿':'送餐成功！'
-  text(headline,210,y+112,28,ink,950)
+  let headline=tr.daily&&ok?'🔥 地狱单通关！':rating===3?'完美送达！':!ok?(failReason==='timeout'?'超时退单啦！':'余汤不够 '+passSoup+'%！'):s.t>tr.par?'晚到了一会儿':'送餐成功！'
+  text(headline,210,y+112,28,tr.daily&&ok?red:ink,950)
   text('“'+reply+'”',210,y+152,17,tea,850)
   rect(63,y+182,294,98,17,'#ffe8af')
   line(210,y+196,210,y+265,'#d9aa6e',1.6)
   text('剩余汤量',137,y+206,15,tea,800);text('送餐用时',284,y+206,15,tea,800)
   number(floor(s.soup+.00001)+'%',137,y+244,34,s.soup>=passSoup?sea:red)
   number(s.t.toFixed(1)+'s',284,y+244,32,(lim?s.t>lim:s.t>tr.par)?red:sea)
-  let old=best[route];
+  let old=!tr.daily?best[route]:null;
   const bonus=(s.perfectCatches>0?' · 完美接碗×'+s.perfectCatches:'')+(lastFishGain>0?' · +'+lastFishGain+'🐟':'');
   const failInfo=failReason==='timeout'?('本关限时 '+lim+' 秒，超出 '+(s.t-lim).toFixed(1)+' 秒'):('本关需留 '+passSoup+'% 余汤，还差 '+ceil(passSoup-s.soup)+'%');
-  text((!ok?failInfo:record?'刷新最佳成绩！':('最佳 '+floor(old.soup)+'% · '+old.time.toFixed(1)+'s'))+bonus,210,y+304,14,ok?sea:red)
+  text((!ok?failInfo:tr.daily?'今日地狱单挑战成功！':record?'刷新最佳成绩！':('最佳 '+floor(old.soup)+'% · '+old.time.toFixed(1)+'s'))+bonus,210,y+302,13.5,ok?sea:red)
+  const upR=affordableUpgrade();
   const soupOk=s.soup>=90,timeOk=s.t<=tr.par;
-  if(!ok){
-   text('第 '+(meta.tries[route]||1)+' 次挑战  ·  本关通关率 '+(tr.passRate||'50%'),210,y+333,14,tea,850)
+  if(upR){
+   rect(74,y+320,272,25,12.5,'#ff6044',ink,1.8);
+   text('✨ 鱼干够啦！去车库换「'+upR.item.name+'」→',210,y+332.5,12,white,950);
+   hit('goto-upgrade',210,y+332.5,276,28);
+  }else if(!ok){
+   const triesNum=tr.daily?(meta.dailyTries||1):(meta.tries[route]||1);
+   text('第 '+triesNum+' 次挑战  ·  本关通关率 '+(tr.passRate||'50%'),210,y+333,14,tea,850)
   }else{
    text('三星：',84,y+333,14,tea,800,'left')
    text('余汤≥90% '+(soupOk?'✓':'✗'),190,y+333,14,soupOk?sea:red,850,'center')
    text('≤'+tr.par+'秒 '+(timeOk?'✓':'✗'),305,y+333,14,timeOk?sea:red,850,'center')
   }
-  const hasNext=ok&&route<levels.length-1;
+  const hasNext=ok&&!tr.daily&&route<levels.length-1;
   if(hasNext){
    pill('continue','下一单',210,y+383,246,54,'gold','go',23)
   }else pill('retry',ok?'再跑一次':'重新送餐',210,y+383,246,54,'gold','again',22)
@@ -4379,7 +4643,8 @@ function draw(){
 function say(a){if(status)status.textContent=a;if(Plat)Plat._lastStatus=a}
 function sharePayload(){
  const tr=activeTrack();
- if(tr.endless&&tr.orders>0)return {title:'我在《汤别洒了》外卖高峰连送 '+tr.orders+' 单，你能比我稳吗？'};
+ if(tr.daily&&rating>0)return {title:'🔥 我通关了《汤别洒了》'+todayKey()+' 每日地狱单（通过率1.9%）！余汤 '+floor(s.soup)+'%！'};
+ if(tr.endless&&tr.orders>0)return {title:'我在《汤别洒了》外卖高峰冲上「'+SoupSim.getRushRank(tr.orders).cur.title+'」连送 '+tr.orders+' 单！'};
  if(s.crash)return {title:'哈哈！我在《汤别洒了》把牛肉面甩飞了 '+((flight?.end??s.x)-s.x).toFixed(1)+' 米！'};
  if(rating>=3)return {title:'我在《汤别洒了》'+tr.name+' 余汤 '+floor(s.soup)+'% 三星送达！'};
  return {title:'《汤别洒了》橘猫骑车送牛肉面，单指就能玩！'};
@@ -4400,7 +4665,7 @@ function settle(){
   }
   cancel();Sound.roll(0);Sound.tension(0);if(!s.crash)Sound.effect(lv.orders>0?'finish':'fail')
   mode='result';shown=t
-  say((wet?'落水了！':s.crash?'碗碎了！':'外卖高峰结束，')+'连续送达'+lv.orders+'单，里程'+floor(s.x)+'米。')
+  say((wet?'落水了！':s.crash?'碗碎了！':failReason==='timeout'?'超时退单！':'外卖高峰结束，')+'连续送达'+lv.orders+'单，里程'+floor(s.x)+'米。')
   return
  }
  const passSoup=lv.passSoup||50,twoStar=lv.twoStar||75,lim=lv.limitTime||0;
@@ -4408,11 +4673,18 @@ function settle(){
  const passed=s.x>=lv.length&&s.soup>=passSoup&&!timeExpired;
  failReason=passed?'':(timeExpired&&s.soup>=passSoup?'timeout':'soup');
  rating=!passed?0:(s.soup>=90&&s.t<=lv.par)?3:s.soup>=twoStar?2:1;
- const old=best[route];record=rating>0&&(!old||rating>old.rating||rating===old.rating&&(floor(s.soup)>floor(old.soup)||floor(s.soup)===floor(old.soup)&&s.t<old.time))
+ const old=!lv.daily?best[route]:null;
+ record=!lv.daily&&rating>0&&(!old||rating>old.rating||rating===old.rating&&(floor(s.soup)>floor(old.soup)||floor(s.soup)===floor(old.soup)&&s.t<old.time))
  if(record&&!practice){best[route]={rating,soup:s.soup,time:s.t};const str=JSON.stringify(best);if(Plat)Plat.writeStore('soupride-v3',str);else try{localStorage.setItem('soupride-v3',str)}catch{}}
  if(!practice){
   if(s.crash)earnFish(5);
-  else if(rating>0)earnFish((rating===3?40:rating===2?25:15)+(record?20:0),true);
+  else if(lv.daily&&rating>0){
+   const d=todayKey();
+   if(meta.dailyDoneDate!==d){
+    meta.dailyDoneDate=d;saveMeta();earnFish(120);
+    toast={text:'🔥 通关今日地狱单！首通奖励 +120 小鱼干！',age:0,dur:2.8};
+   }else earnFish(45,true);
+  }else if(rating>0)earnFish((rating===3?40:rating===2?25:15)+(record?20:0),true);
   if(!s.crash&&s.x>=lv.length){
    if(s.soup>=99.98)unlockBadge('nodrop');
    if(s.soup>=90)unlockBadge('sixstar');
@@ -4432,9 +4704,9 @@ function reviveRide(){
  const reviveSoup=min(92,max(85,(tr.passSoup||50)+5));
  revivedThisRun=true;flight=wet=delivery=notice=null;cheer=.8;hitstop=0;squash=0;
  s.x=rx;s.y=SoupSim.height(tr,rx);s.v=0;s.a=0;s.angle=0;s.tilt=0;s._wave=0;s._vertical=0;s._shock=0;s.bump=0;
- s.soup=max(s.soup,reviveSoup);if(tr.limitTime>0)s.t=max(0,s.t-4);
+ s.soup=max(s.soup,reviveSoup);if(tr.limitTime>0)s.t=max(0,s.t-4);if(tr.endless)orderTimer=max(orderTimer,14);
  s.done=false;s.crash=null;s.pop=null;s.jump=null;
- mode='ready';acc=0;cam=s.y*P;camX=X;shake=flinch=spilled=burst=0;drops=[];dust=[];leaves=[];rings=[];
+ mode='ready';acc=0;cam=s.y*P;camX=X;shake=flinch=spilled=burst=0;drops=[];dust=[];leaves=[];rings=[];pops=[];
  cleared=tr.features.filter(f=>f.end+1<rx).length-1;lastSign=-1;
  Sound.active(true);Sound.roll(0);Sound.tension(0);Sound.effect('coin');haptic('medium');
  toast={text:'已扶稳汤碗！余汤恢复 '+reviveSoup+'%，继续冲！',age:0,dur:2.4};
@@ -4444,13 +4716,17 @@ function reviveRide(){
 function start(){
  if(Plat)Plat.stopRecord();
  if(trialUsed){trialSkins={};trialUsed=false;applySkins()}
- cancel();flight=wet=delivery=notice=null;cheer=0;hitstop=0;squash=0;lastFishGain=0;revivedThisRun=false;doubledThisRun=false;rescuedFinish=false;failReason='';backKey='';
- const custom=isEndless()?SoupSim.createEndless(Date.now()&0xffff):null;
+ cancel();flight=wet=delivery=notice=null;cheer=0;hitstop=0;squash=0;lastFishGain=0;revivedThisRun=false;doubledThisRun=false;rescuedFinish=false;failReason='';backKey='';fishCombo=0;lastFishTime=-5;
+ const custom=isDaily()?SoupSim.createDaily(todayKey()):isEndless()?SoupSim.createEndless(Date.now()&0xffff):null;
  s=SoupSim.create(min(route,levels.length-1),custom);
+ s.practice=!!practice;
  s.perks=practice?null:computePerks();
- mode='ready';acc=0;cam=shake=flinch=spilled=burst=0;camX=X;lastDrop=-5;drops=[];dust=[];leaves=[];rings=[];cleared=-1;lastSign=-1;
+ orderTimer=custom?.endless?26:0;
+ mode='ready';acc=0;cam=shake=flinch=spilled=burst=0;camX=X;lastDrop=-5;drops=[];dust=[];leaves=[];rings=[];pops=[];cleared=-1;lastSign=-1;
  if(practice){s.x=practice.start;practice.complete=false;practice.slid=0;practice.jumped=false;cleared=route===0?-1:0}
- else if(!custom){meta.tries[route]=(meta.tries[route]||0)+1;saveMeta();}
+ else if(custom?.daily){
+  const d=todayKey();meta.dailyTries=(meta.dailyTriesDate===d?(meta.dailyTries||0):0)+1;meta.dailyTriesDate=d;saveMeta();
+ }else if(!custom){meta.tries[route]=(meta.tries[route]||0)+1;saveMeta();}
  Sound.active(true);Sound.roll(0);Sound.tension(0);Sound.effect('ring');syncBanner();
  say((practice?drills[route]:activeTrack().name)+'，按住屏幕或空格键起步')
 }
@@ -4461,7 +4737,7 @@ function pause(){
 }
 function resume(){cancel();mode=prevState;acc=0;last=Plat?Plat.now():performance.now();Sound.active(true);say(mode==='flight'?'继续播放飞碗':'继续送餐')}
 function change(n){
- route=(route+TOTAL_ROUTES+n)%TOTAL_ROUTES;backKey='';say(isEndless()?'外卖高峰':levels[route].name)
+ route=(route+TOTAL_ROUTES+n)%TOTAL_ROUTES;backKey='';say(isDaily()?'每日地狱单':isEndless()?'外卖高峰':levels[route].name)
 }
 function action(id){
  if(!id)return;
@@ -4469,6 +4745,11 @@ function action(id){
  Sound.start();Sound.effect('tap');
  if(id==='prev')change(-1);
  else if(id==='next')change(1);
+ else if(id==='goto-upgrade'){
+  const up=affordableUpgrade();
+  if(up){garageTab='shop';garageCat=up.cat}
+  cancel();mode='garage';practice=null;flight=wet=delivery=null;syncBanner();say('车库与图鉴，现有'+meta.fish+'小鱼干')
+ }
  else if(id==='garage'){cancel();mode='garage';practice=null;syncBanner();say('车库与图鉴，现有'+meta.fish+'小鱼干')}
  else if(id==='tab-shop'){garageTab='shop'}
  else if(id==='tab-badges'){garageTab='badges'}
@@ -4612,12 +4893,42 @@ function update(dt){
  cheer=max(0,cheer-dt)
  for(let rg of rings)rg.a+=dt;
  rings=rings.filter(rg=>rg.a<.42);
+ for(let pp of pops)pp.a+=dt;
+ pops=pops.filter(pp=>pp.a<.85);
  if(hitstop>0){hitstop=max(0,hitstop-dt);return}
  const was=s.soup,prevPop=s.pop,prevJump=s.jump,catches=s.catches,prevPerfect=s.perfectCatches,bounces=s.bounces,prevShield=s.shieldTriggered;
+ const prevFish=s.pickupFish,prevBub=s.bubbleCount,prevBroth=s.brothCount,prevCrabHit=s.crabHits,prevCrabDodge=s.crabDodges;
+ if(tr.endless){
+  orderTimer-=dt;
+  if(orderTimer<=0){orderTimer=0;failReason='timeout';s.done=true;settle();return}
+ }
  acc+=dt;
  while(acc+1e-10>=1/120&&!s.done){
   SoupSim.step(s,pressed,1/120);acc-=1/120
   if(practice&&route===1&&s.x>=47&&s.x<69&&!pressed)practice.slid+=1/120;
+ }
+ const gyNow=top+(H-top-bot)*.691+cam*.72-s.y*P;
+ if(s.pickupFish>prevFish){
+  const df=s.pickupFish-prevFish;
+  fishCombo=(s.t-lastFishTime<1.3)?fishCombo+1:1;lastFishTime=s.t;
+  earnFish(df,true);Sound.effect('coin');haptic('light');
+  pops.push({x:camX+10,y:gyNow-78,text:fishCombo>=3?('连吃×'+fishCombo+' +'+df+'🐟'):('+'+df+'🐟'),col:'#ffe455',size:fishCombo>=3?17:15,a:0});
+ }
+ if(s.bubbleCount>prevBub){
+  Sound.effect('perfect');haptic('medium');
+  good('稳汤气泡！减洒50%',.9,'#6ff7ff');
+  rings.push({x:camX,y:gyNow-56,a:0,color:'#4df2e8'});
+ }
+ if(s.brothCount>prevBroth){
+  Sound.effect('coin');haptic('light');
+  pops.push({x:camX-16,y:gyNow-86,text:'热汤补给 +8%',col:'#ffb838',size:16,a:0});
+ }
+ if(s.crabHits>prevCrabHit){
+  Sound.effect('bounce');haptic('medium');shake=.45;
+  pops.push({x:camX+12,y:gyNow-72,text:'撞飞螃蟹！-2%',col:'#ff7754',size:16,a:0});
+ }else if(s.crabDodges>prevCrabDodge){
+  earnFish(2,true);
+  pops.push({x:camX+8,y:gyNow-68,text:'礼让螃蟹 +2🐟',col:'#4de3d8',size:14,a:0});
  }
  const cameraY=s.jump?SoupSim.height(tr,s.x):s.y
  cam+=(cameraY*P-cam)*(1-Math.exp(-dt*6))
@@ -4680,23 +4991,34 @@ function update(dt){
    good('稳稳通过！',.63,'#fff08a')
   }
  }
- // 外卖高峰无尽连单：到达送达线时余汤 >= 50% 自动补汤并进入下一单！
+ // 外卖高峰：特色订单结算 + 限时刷新 + 段位晋级奖励！
  if(tr.endless&&s.x>=tr.nextOrderAt){
-  if(s.soup>=50){
+  const card=tr.orderCard||SoupSim.RUSH_ORDERS[0];
+  if(s.soup>=(card.passSoup||50)){
+   const prevRank=SoupSim.getRushRank(tr.orders).cur;
    tr.orders++;
-   s.soup=min(100,s.soup+25);
-   tr.orderSpan=150+min(45,tr.orders*8);
+   const newRank=SoupSim.getRushRank(tr.orders).cur;
+   s.soup=min(100,s.soup+(card.soupHeal||25));
+   if(card.bubbleGift>0)s.bubbleT=max(s.bubbleT,card.bubbleGift);
+   earnFish(card.reward||20,true);
+   tr.orderCard=SoupSim.rollOrderCard(tr);
+   tr.orderSpan=150+min(40,tr.orders*6);
    tr.nextOrderAt+=tr.orderSpan;
+   orderTimer=max(18.5,26-tr.orders*.85)+(tr.orderCard.timeBonus||0);
    backKey='';
-   earnFish(15,true);
    if(tr.orders>meta.bestRush.orders||(tr.orders===meta.bestRush.orders&&floor(s.x)>meta.bestRush.dist)){
     meta.bestRush={orders:tr.orders,dist:floor(s.x)};saveMeta();
    }
    if(tr.orders>=3)unlockBadge('rush3');
-   good('第 '+tr.orders+' 单送达！',1.15,'#ffe34d');cheer=1.0;Sound.effect('coin');haptic('medium');
-   say('第'+tr.orders+'单送达！补汤，继续下一单！')
+   if(newRank.orders>prevRank.orders){
+    earnFish(newRank.bonus);
+    toast={text:'🏆 晋级「'+newRank.title+'」！额外奖励 +'+newRank.bonus+'🐟',age:0,dur:2.8};
+    Sound.effect('perfect');
+   }else Sound.effect('coin');
+   good('第 '+tr.orders+' 单送达！下接：'+tr.orderCard.name,1.25,'#ffe34d');cheer=1.0;haptic('medium');
+   say('第'+tr.orders+'单送达！下一单：'+tr.orderCard.name)
   }else{
-   s.done=true;settle();return
+   failReason='soup';s.done=true;settle();return
   }
  }
  if(practice&&(s.done||(!s.pop&&s.x>=practice.end&&!(route===0&&s.catches>0))||route===0&&(s.catches>0&&cheer<=.19||s.bounces>0&&cheer<=.02))){finishDrill();return}
